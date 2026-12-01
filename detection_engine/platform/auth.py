@@ -215,27 +215,36 @@ def decode_token(token: str) -> Optional[Principal]:
             algorithms=[JWT_ALGORITHM],
             audience=JWT_AUDIENCE,
             issuer=JWT_ISSUER,
-            options={"require": ["exp", "iat"]},
+            options={"require": ["exp", "iat", "iss", "aud", "sub", "org", "role", "tv"]},
         )
-    except PyJWTError:
+    except (PyJWTError, TypeError, ValueError, OverflowError):
         return None
     # Custom claims are not covered by PyJWT's "require"; enforce explicitly.
     if "role" not in payload or "sub" not in payload or "org" not in payload:
         return None
     try:
         role = Role(payload["role"])
-    except (KeyError, ValueError):
+    except (KeyError, TypeError, ValueError):
         return None
     sub = payload.get("sub")
     org = payload.get("org")
-    if not sub or not org:
+    version = payload.get("tv")
+    if (
+        not isinstance(sub, str)
+        or not sub
+        or not isinstance(org, str)
+        or not org
+        or type(version) is not int
+        or version < 0
+        or not isinstance(payload.get("username", ""), str)
+    ):
         return None
     return Principal(
         user_id=sub,
         username=payload.get("username", ""),
         role=role,
         organization_id=org,
-        token_version=int(payload.get("tv", 0)),
+        token_version=version,
     )
 
 
@@ -254,10 +263,14 @@ def resolve_principal(token: str, user_row) -> Optional[Principal]:
         return None
     if int(getattr(user_row, "token_version", 0)) != principal.token_version:
         return None
-    # Authoritative role/org come from the database, not the token.
+    if user_row.id != principal.user_id:
+        return None
+    # Require token identity and authority to match the current DB binding.
     try:
         db_role = Role(user_row.role)
-    except ValueError:
+    except (TypeError, ValueError):
+        return None
+    if db_role != principal.role or user_row.organization_id != principal.organization_id:
         return None
     return Principal(
         user_id=user_row.id,
