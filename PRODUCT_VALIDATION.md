@@ -1,5 +1,14 @@
 # Product Validation
 
+## Portfolio and release evidence — November 18, 2026
+
+**Aegis HealthSec reviewed local candidate (not default branch): 332 passed, 0 skipped, 82.47% local line coverage; release decision PARTIAL.** Source: [`aa45efd2f9f7`](https://github.com/poojakira/attack-detection-engine/tree/aa45efd2f9f7e229a0ae7b7f8d77adac18d96e83) · [assessment](https://github.com/poojakira/attack-detection-engine/blob/875299dd6a7ed061df792d1150371c688383fc05/release-evidence/RELEASE_ASSESSMENT.md) · [manifest](https://github.com/poojakira/attack-detection-engine/blob/875299dd6a7ed061df792d1150371c688383fc05/release-evidence/manifest.json) · [draft review #58](https://github.com/poojakira/attack-detection-engine/pull/58).
+
+This is the professional portfolio/resume snapshot, not a new default-branch or hosted CI result. Hosted CI was unverified at the recorded review. The candidate supports bounded synthetic FHIR AuditEvent batch investigations, not continuous monitoring, production privacy approval, complete FHIR conformance or clinical effectiveness. Earlier ATT&CK/automotive and healthcare milestone records retain their own scope.
+
+Professional portfolio: [Pooja Kiran — Technical Program Management, Engineering & AI Research](https://poojakira.github.io/Pooja_Kiran_Portfolio_Website/).
+
+
 ## Product boundary
 
 Attack Detection Engine is a rule-based detection and ATT&CK-mapping engine for telemetry supplied by an upstream collector. It is not an EDR, SIEM, endpoint agent, or automated response platform.
