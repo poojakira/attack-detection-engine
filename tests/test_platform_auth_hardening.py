@@ -340,7 +340,7 @@ class TestRevocationAndDisable:
             == 200
         )
 
-    def test_role_change_takes_effect_from_db(self, client):
+    def test_role_change_revokes_stale_authority(self, client):
         c, eng = client
         tok = self._login(c).json()["access_token"]
         from detection_engine.platform import db as _db
@@ -350,15 +350,18 @@ class TestRevocationAndDisable:
         u.role = "read_only_auditor"
         s.commit()
         s.close()
-        # Token still says analyst, but DB says auditor -> writes now forbidden
-        # (authoritative role comes from DB via resolve_principal).
-        # First create an incident path is ingest (analyst-only); now 403.
+        # The stale role binding must be revoked even without a version bump.
         r = c.post(
             "/api/v1/events",
             json={"events": []},
             headers={"Authorization": f"Bearer {tok}"},
         )
-        assert r.status_code == 403
+        assert r.status_code == 401
+        fresh = self._login(c).json()["access_token"]
+        assert c.post(
+            "/api/v1/events", json={"events": []},
+            headers={"Authorization": f"Bearer {fresh}"},
+        ).status_code == 403
 
     def test_bad_login_is_generic_and_throttled(self, client):
         c, _ = client
@@ -409,3 +412,51 @@ class TestRevocationAndDisable:
             ).status_code
             == 200
         )
+
+
+@pytest.mark.parametrize("version", [None, "0", True, -1, 0.5, {}, []])
+def test_malformed_token_version_fails_closed(version):
+    token = auth.create_access_token(
+        user_id="u1", username="a", role="security_analyst", organization_id="org-a"
+    )
+    payload = jwt.decode(
+        token, auth.JWT_SECRET, algorithms=[auth.JWT_ALGORITHM],
+        audience=auth.JWT_AUDIENCE, issuer=auth.JWT_ISSUER,
+    )
+    payload["tv"] = version
+    signed = jwt.encode(payload, auth.JWT_SECRET, algorithm=auth.JWT_ALGORITHM)
+    assert auth.decode_token(signed) is None
+
+
+def test_missing_token_version_rejected():
+    token = auth.create_access_token(
+        user_id="u1", username="a", role="security_analyst", organization_id="org-a"
+    )
+    payload = jwt.decode(
+        token, auth.JWT_SECRET, algorithms=[auth.JWT_ALGORITHM],
+        audience=auth.JWT_AUDIENCE, issuer=auth.JWT_ISSUER,
+    )
+    del payload["tv"]
+    assert auth.decode_token(
+        jwt.encode(payload, auth.JWT_SECRET, algorithm=auth.JWT_ALGORITHM)
+    ) is None
+
+
+@pytest.mark.parametrize("field,value", [
+    ("id", "other-user"),
+    ("role", "administrator"),
+    ("organization_id", "org-b"),
+])
+def test_resolve_principal_rejects_changed_identity_or_authority(field, value):
+    from types import SimpleNamespace
+
+    token = auth.create_access_token(
+        user_id="u1", username="a", role="security_analyst", organization_id="org-a"
+    )
+    row = SimpleNamespace(
+        id="u1", username="a", role="security_analyst",
+        organization_id="org-a", token_version=0, is_active=True,
+    )
+    assert auth.resolve_principal(token, row) is not None
+    setattr(row, field, value)
+    assert auth.resolve_principal(token, row) is None
