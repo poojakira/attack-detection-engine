@@ -10,6 +10,14 @@
 [![Python >=3.10](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/downloads/)
 [![License: Proprietary](https://img.shields.io/badge/License-Proprietary-red.svg)](LICENSE)
 
+## Portfolio and release evidence — November 18, 2026
+
+**Aegis HealthSec reviewed local candidate (not default branch): 332 passed, 0 skipped, 82.47% local line coverage; release decision PARTIAL.** Source: [`aa45efd2f9f7`](https://github.com/poojakira/attack-detection-engine/tree/aa45efd2f9f7e229a0ae7b7f8d77adac18d96e83) · [assessment](https://github.com/poojakira/attack-detection-engine/blob/875299dd6a7ed061df792d1150371c688383fc05/release-evidence/RELEASE_ASSESSMENT.md) · [manifest](https://github.com/poojakira/attack-detection-engine/blob/875299dd6a7ed061df792d1150371c688383fc05/release-evidence/manifest.json) · [draft review #58](https://github.com/poojakira/attack-detection-engine/pull/58).
+
+This is the professional portfolio/resume snapshot, not a new default-branch or hosted CI result. Hosted CI was unverified at the recorded review. The candidate supports bounded synthetic FHIR AuditEvent batch investigations, not continuous monitoring, production privacy approval, complete FHIR conformance or clinical effectiveness. Earlier ATT&CK/automotive and healthcare milestone records retain their own scope.
+
+Professional portfolio: [Pooja Kiran — Technical Program Management, Engineering & AI Research](https://poojakira.github.io/Pooja_Kiran_Portfolio_Website/).
+
 ## Overview
 
 `attack-detection-engine` takes telemetry (logs, network traffic, process behavior, EDR events, source code, and offline automotive/embedded lab inputs), checks it against a rule library, and returns findings mapped to MITRE ATT&CK v19 technique IDs (via `attack-v19-core`). It exists to turn heterogeneous telemetry into ATT&CK-mapped detections through a single pipeline with five original ATT&CK-oriented detectors and three separate offline lab analysis sources.
