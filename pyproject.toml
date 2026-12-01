@@ -52,6 +52,7 @@ platform = [
     "PyJWT>=2.8",
     "python-multipart>=0.0.9",
     "argon2-cffi>=23.1",
+    "bcrypt>=4.0",
 ]
 
 [tool.setuptools.packages.find]
