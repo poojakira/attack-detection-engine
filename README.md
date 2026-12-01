@@ -18,6 +18,12 @@ This is the professional portfolio/resume snapshot, not a new default-branch or 
 
 Professional portfolio: [Pooja Kiran — Technical Program Management, Engineering & AI Research](https://poojakira.github.io/Pooja_Kiran_Portfolio_Website/).
 
+## Reviewed candidate evidence poster (November 18, 2026)
+
+[![Reviewed local candidate evidence — PARTIAL](poster/reviewed-candidate-evidence.svg)](poster/reviewed-candidate-evidence.svg)
+
+This panel matches the professional portfolio. It describes the reviewed local candidate only; historical results retain their original scope.
+
 ## Overview
 
 `attack-detection-engine` takes telemetry (logs, network traffic, process behavior, EDR events, source code, and offline automotive/embedded lab inputs), checks it against a rule library, and returns findings mapped to MITRE ATT&CK v19 technique IDs (via `attack-v19-core`). It exists to turn heterogeneous telemetry into ATT&CK-mapped detections through a single pipeline with five original ATT&CK-oriented detectors and three separate offline lab analysis sources.
