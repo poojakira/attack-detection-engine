@@ -78,6 +78,8 @@ tests), ruff clean, frontend build succeeds, and the stack ingests → detects �
 correlates → persists → investigates → resolves an incident that survives a
 container restart. This is engineering/release evidence in a controlled
 environment. It is **not** a claim of external enterprise deployment, HIPAA
-certification, penetration test, or uptime history. Hosted GitHub Actions CI is
-currently BLOCKED because repository Actions are disabled; see PLATFORM.md and
-the final report.
+certification, penetration test, or uptime history. At the October 27 milestone, hosted CI was blocked; this observation is historical. See [PLATFORM.md](PLATFORM.md) for the original record.
+
+## Later hosted verification — December 1, 2026
+
+On December 1, 2026, a separate [hosted regression in the portfolio repository](https://github.com/poojakira/Pooja_Kiran_Portfolio_Website/actions/runs/46730578320) reproduced the November 18 reviewed candidate at commit `aa45efd2f9f7e229a0ae7b7f8d77adac18d96e83`: **332 passed, 0 skipped, 82.47% coverage**. Separate main-snapshot and auth-review jobs also passed. This does not establish production readiness or change the historical October results. The engine repository's own CI remains manual-dispatch configured.

@@ -120,11 +120,13 @@ serves. The frontend (nginx) serves the SPA and proxies `/api`, `/readiness`,
 - Deterministic rules only; no ML scoring or trained anomaly model.
 - Single correlation strategy (identity/resource/time-window); no cross-batch
   streaming correlation beyond persisted idempotent upserts.
-- Hosted GitHub Actions CI is **BLOCKED**: repository Actions are disabled, so
-  no hosted CI run can execute. All evidence above is from local/containerized
-  runs. See the final report.
+- At the October 27 milestone, hosted CI was blocked; the 212-test result above is local/containerized evidence. See the later hosted verification below.
 - No TLS termination inside the compose stack (expected to sit behind a TLS
   proxy); no production secret manager integration.
 - **No HIPAA certification, no production-readiness claim, no real-world
   detection-efficacy claim.** MIMIC-IV Demo provides de-identified clinical
   context only; all security events are clearly-labeled synthetic.
+
+## Later hosted verification — December 1, 2026
+
+On December 1, 2026, a separate [hosted regression in the portfolio repository](https://github.com/poojakira/Pooja_Kiran_Portfolio_Website/actions/runs/46730578320) reproduced the November 18 reviewed candidate at commit `aa45efd2f9f7e229a0ae7b7f8d77adac18d96e83`: **332 passed, 0 skipped, 82.47% coverage**. Separate main-snapshot and auth-review jobs also passed. This does not establish production readiness or change the historical October results. The engine repository's own CI remains manual-dispatch configured.
