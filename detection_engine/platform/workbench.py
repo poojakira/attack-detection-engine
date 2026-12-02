@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import uuid
 from collections import Counter
 from datetime import datetime, timezone
@@ -59,11 +60,36 @@ def sha(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
 
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def _finite_float(value):
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("non-finite JSON number")
+    return number
+
+
+def _reject_constant(_value):
+    raise ValueError("non-finite JSON constant")
+
+
 def parse_text(input_text, org):
     if len(input_text.encode("utf-8")) > MAX_INPUT_BYTES:
         raise ConnectorError("input exceeds 1 MiB UTF-8 limit")
     try:
-        payload = json.loads(input_text)
+        payload = json.loads(
+            input_text,
+            object_pairs_hook=_unique_object,
+            parse_float=_finite_float,
+            parse_constant=_reject_constant,
+        )
     except (ValueError, RecursionError):
         raise ConnectorError("input must be bounded JSON") from None
     connector = FhirAuditEventConnector()

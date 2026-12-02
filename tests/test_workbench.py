@@ -492,3 +492,20 @@ def test_case_quota_serializes_concurrent_imports(clients, pg_engine, monkeypatc
         assert (
             session.scalar(select(func.count()).select_from(db.WorkbenchCaseRow)) == 100
         )
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"resourceType":"AuditEvent","resourceType":"Bundle"}',
+        '{"resourceType":"AuditEvent","agent":[{"requestor":true,"requestor":false}]}',
+        '{"resourceType":"AuditEvent","extension":[{"valueDecimal":NaN}]}',
+        '{"resourceType":"AuditEvent","extension":[{"valueDecimal":Infinity}]}',
+        '{"resourceType":"AuditEvent","extension":[{"valueDecimal":1e999}]}',
+    ],
+)
+def test_import_json_rejects_ambiguous_or_nonfinite_input(raw):
+    from detection_engine.platform.workbench import parse_text
+
+    with pytest.raises(ConnectorError, match="input must be bounded JSON"):
+        parse_text(raw, "test-organization")
