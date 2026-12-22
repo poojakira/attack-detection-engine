@@ -22,6 +22,7 @@ from .ingestion import IngestionService
 from .investigation import InvalidTransition, InvestigationService
 from .models import IncidentStatus
 from .repository import Repository
+from .body_limit import BodyLimitMiddleware
 
 MAX_BATCH = int(os.environ.get("AEGIS_MAX_BATCH", "1000"))
 MAX_BODY_BYTES = int(os.environ.get("AEGIS_MAX_BODY_BYTES", str(2 * 1024 * 1024)))
@@ -85,17 +86,9 @@ def create_app(*, pipeline_factory=None, clinical_detector_factory=None) -> Fast
     ]
 
     class SecurityMiddleware(BaseHTTPMiddleware):
-        """Adds security headers and enforces a hard request-body-size limit by
-        reading the actual bytes (not trusting the Content-Length header)."""
+        """Adds security headers to application responses."""
 
         async def dispatch(self, request: Request, call_next):
-            # Enforce body size independently of a client-supplied Content-Length.
-            body = await request.body()
-            if len(body) > MAX_BODY_BYTES:
-                return JSONResponse(
-                    status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-                    content={"detail": "request body too large"},
-                )
             response: Response = await call_next(request)
             response.headers["X-Content-Type-Options"] = "nosniff"
             response.headers["X-Frame-Options"] = "DENY"
@@ -106,6 +99,7 @@ def create_app(*, pipeline_factory=None, clinical_detector_factory=None) -> Fast
             return response
 
     app.add_middleware(SecurityMiddleware)
+    app.add_middleware(BodyLimitMiddleware, max_bytes=MAX_BODY_BYTES)
 
     from fastapi.middleware.cors import CORSMiddleware
 
