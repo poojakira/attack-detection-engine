@@ -2,10 +2,12 @@ name: CI
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
 permissions:
   contents: read
-  security-events: write
-  actions: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -14,7 +16,7 @@ concurrency:
 env:
   PYTHON_VERSION: "3.12"
   RUFF_VERSION: "0.8.4"
-  ATTACK_CORE_REF: "087accffc7d9ba7e2c086b9ef72ef7ac6f23c29b"
+  ATTACK_CORE_REF: "330875a2fc6692a7371c2497a55711d2a1bb571b"
 
 jobs:
   lint:
@@ -46,6 +48,18 @@ jobs:
     name: Unit Tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: aegis
+          POSTGRES_PASSWORD: aegis
+          POSTGRES_DB: aegis
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U aegis -d aegis"
+          --health-interval 5s --health-timeout 5s --health-retries 12
     needs: lint
     strategy:
       fail-fast: false
@@ -77,15 +91,27 @@ jobs:
           pip install pytest pytest-cov
           pip install -e ./attack-v19-core
           python attack-v19-core/scripts/download_attack_data.py
-          pip install -e ".[dev]" 2>&1 | tail -5
+          pip install -e ".[dev,platform]"
+          pip check
 
       - name: Run tests with coverage
         run: |
-          PYTHONPATH=.:attack-v19-core pytest tests/ -v --tb=short \
+          PYTHONPATH=.:attack-v19-core pytest tests/ -v --tb=short --junitxml=tests.xml \
             --cov=detection_engine \
             --cov-report=term-missing \
             --cov-report=xml:coverage.xml \
             --cov-fail-under=53
+
+      - name: Require PostgreSQL platform acceptance
+        shell: python
+        run: |
+          import xml.etree.ElementTree as ET
+          cases = [test for test in ET.parse("tests.xml").iter("testcase")
+                   if "test_platform_" in test.attrib.get("classname", "")]
+          if not any(t.attrib["name"] == "test_full_investigation_workflow" for t in cases):
+              raise SystemExit("Analyst workflow was not collected")
+          if any(t.find("skipped") is not None for t in cases):
+              raise SystemExit("A platform test was skipped")
 
       - name: Upload coverage report
         if: always()
@@ -97,6 +123,7 @@ jobs:
 
       - name: Verify test collection
         run: |
+          set -o pipefail
           count=$(PYTHONPATH=.:attack-v19-core python -m pytest tests/ --collect-only -q 2>/dev/null | tail -1 | grep -oP '\d+(?= tests)')
           count=${count:-0}
           if [ "$count" -lt 5 ]; then
@@ -137,18 +164,16 @@ jobs:
           python -m pip install --upgrade pip
           pip install bandit==1.8.3 pip-audit==2.10.1 cyclonedx-bom==5.1.1
           pip install -e ./attack-v19-core
-          pip install -e ".[dev]"
+          pip install -e ".[dev,platform]"
 
       - name: Run Bandit SAST
         run: |
           mkdir -p security-reports
-          bandit -r detection_engine -ll -f json -o security-reports/bandit.json || true
+          bandit -r detection_engine -ll -f json -o security-reports/bandit.json
 
       - name: Audit Python dependencies
         run: |
-          python -m pip_audit --format json --output security-reports/pip-audit.json || audit_exit=$?
-          test -f security-reports/pip-audit.json
-          echo "pip-audit exit code: ${audit_exit:-0}"
+          python -m pip_audit --skip-editable --format json --output security-reports/pip-audit.json
 
       - name: Generate CycloneDX SBOM
         run: cyclonedx-py environment --output-format JSON --outfile security-reports/sbom.json

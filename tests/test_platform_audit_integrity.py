@@ -64,6 +64,12 @@ class TestAuditHashChain:
         pg_session.commit()
         assert repo.verify_audit_chain("org-a") is True
 
+    def test_cross_org_action_rejected(self, pg_session):
+        repo = Repository(pg_session)
+        inc = _incident(repo)
+        with pytest.raises(ValueError, match="unavailable"):
+            _action(repo, inc.incident_id, org="org-b")
+
     def test_tamper_note_breaks_chain(self, pg_session):
         repo = Repository(pg_session)
         inc = _incident(repo)
@@ -108,9 +114,10 @@ class TestAuditHashChain:
         pg_engine.dispose()
         e2 = _db.make_engine(TEST_DB_URL)
         try:
-            s2 = _db.make_session_factory(e2)()
-            assert Repository(s2).verify_audit_chain("org-a") is True
-            s2.close()
+            with _db.make_session_factory(e2)() as s2:
+                from sqlalchemy import text
+                s2.execute(text("SET LOCAL TIME ZONE 'Asia/Kolkata'"))
+                assert Repository(s2).verify_audit_chain("org-a") is True
         finally:
             e2.dispose()
 

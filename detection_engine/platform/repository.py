@@ -7,10 +7,10 @@ paginated reads. All writes are organization-scoped.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional, Sequence, Tuple
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from . import db
@@ -283,7 +283,9 @@ class Repository:
         import json
 
         ts = row_like.timestamp
-        ts_s = ts.isoformat() if hasattr(ts, "isoformat") else str(ts)
+        # PostgreSQL returns timestamptz in the session zone. Model timestamps
+        # are UTC, so canonicalize to that same instant before verifying.
+        ts_s = ts.astimezone(timezone.utc).isoformat()
         return json.dumps(
             {
                 "action_id": row_like.action_id,
@@ -317,6 +319,15 @@ class Repository:
 
     def add_action(self, action: InvestigationAction) -> db.InvestigationActionRow:
         # Chain is per-organization: link to the org's latest audit entry.
+        if self.get_incident(action.incident_id, action.organization_id) is None:
+            raise ValueError("Incident unavailable in organization")
+        # Serialize writers for the same organization, including the first
+        # event when no chain row yet exists to lock.
+        if self.session.get_bind().dialect.name == "postgresql":
+            self.session.execute(
+                text("SELECT pg_advisory_xact_lock(hashtextextended(:org, 0))"),
+                {"org": action.organization_id},
+            )
         last = self._last_chain_row(action.organization_id)
         prev_hash = last.entry_hash if last else ""
         chain_seq = (last.chain_seq + 1) if last else 1
