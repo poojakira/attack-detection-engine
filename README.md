@@ -6,6 +6,8 @@
 
 Attack Detection Engine brings input validation, rule-based detection and normalized findings together in a common pipeline. Aegis HealthSec extends this foundation with authenticated APIs, deterministic correlation, persistent cases and analyst workflows. The healthcare candidate supports bounded synthetic access-event investigations.
 
+**Product brief:** [docs/PRODUCT.md](docs/PRODUCT.md) covers the verified analyst workflow (ingest, findings, case, evidence, decision, audit) on synthetic data, and current blockers. No clinical validation or hospital use is claimed. GitHub Actions is currently disabled for this repository, so results are local only.
+
 [Architecture](#system-architecture) · [Quick start](#quick-start) · [Verification](#verification) · [Documentation](#documentation) · [License](LICENSE)
 
 Maintainer: [Pooja Kiran](https://github.com/poojakira) · [Engineering portfolio](https://poojakira.github.io/Pooja_Kiran_Portfolio_Website/)
