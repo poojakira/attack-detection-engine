@@ -29,6 +29,7 @@ MAX_BODY_BYTES = int(os.environ.get("AEGIS_MAX_BODY_BYTES", str(2 * 1024 * 1024)
 
 # --- request/response schemas ----------------------------------------------
 
+
 class LoginRequest(BaseModel):
     username: str
     password: str
@@ -42,7 +43,9 @@ class TokenResponse(BaseModel):
 
 
 class ClinicalBatchRequest(BaseModel):
-    events: List[Dict[str, Any]] = Field(..., description="Clinical access event records")
+    events: List[Dict[str, Any]] = Field(
+        ..., description="Clinical access event records"
+    )
 
 
 class StatusChangeRequest(BaseModel):
@@ -80,7 +83,9 @@ def create_app(*, pipeline_factory=None, clinical_detector_factory=None) -> Fast
 
     _ALLOWED_ORIGINS = [
         o.strip()
-        for o in os.environ.get("AEGIS_CORS_ORIGINS", "http://localhost:8080").split(",")
+        for o in os.environ.get("AEGIS_CORS_ORIGINS", "http://localhost:8080").split(
+            ","
+        )
         if o.strip()
     ]
 
@@ -100,9 +105,13 @@ def create_app(*, pipeline_factory=None, clinical_detector_factory=None) -> Fast
             response.headers["X-Content-Type-Options"] = "nosniff"
             response.headers["X-Frame-Options"] = "DENY"
             response.headers["Referrer-Policy"] = "no-referrer"
-            response.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'none'; frame-ancestors 'none'"
+            )
             response.headers["Cache-Control"] = "no-store"
-            response.headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()"
+            response.headers["Permissions-Policy"] = (
+                "geolocation=(), camera=(), microphone=()"
+            )
             return response
 
     app.add_middleware(SecurityMiddleware)
@@ -125,7 +134,9 @@ def create_app(*, pipeline_factory=None, clinical_detector_factory=None) -> Fast
     async def _unhandled(request: Request, exc: Exception):
         if isinstance(exc, _HTTPExc):
             raise exc
-        return JSONResponse(status_code=500, content={"detail": "internal server error"})
+        return JSONResponse(
+            status_code=500, content={"detail": "internal server error"}
+        )
 
     engine = db.make_engine()
     SessionFactory = db.make_session_factory(engine)
@@ -226,11 +237,15 @@ def create_app(*, pipeline_factory=None, clinical_detector_factory=None) -> Fast
             except Exception:
                 session.rollback()  # migration is best-effort; auth already OK
         token = auth.create_access_token(
-            user_id=user.id, username=user.username, role=user.role,
+            user_id=user.id,
+            username=user.username,
+            role=user.role,
             organization_id=user.organization_id,
             token_version=getattr(user, "token_version", 0),
         )
-        return TokenResponse(access_token=token, role=user.role, organization_id=user.organization_id)
+        return TokenResponse(
+            access_token=token, role=user.role, organization_id=user.organization_id
+        )
 
     # --- ingestion ----------------------------------------------------------
 
@@ -253,10 +268,14 @@ def create_app(*, pipeline_factory=None, clinical_detector_factory=None) -> Fast
             correlation_engine=CorrelationEngine(),
             clinical_detector=get_clinical_detector(),
         )
-        result = svc.ingest_clinical_batch(body.events, organization_id=principal.organization_id)
+        result = svc.ingest_clinical_batch(
+            body.events, organization_id=principal.organization_id
+        )
         return result.as_dict()
 
-    @app.post("/api/v1/connectors/fhir/auditevent", status_code=status.HTTP_202_ACCEPTED)
+    @app.post(
+        "/api/v1/connectors/fhir/auditevent", status_code=status.HTTP_202_ACCEPTED
+    )
     def ingest_fhir_auditevent(
         body: Dict[str, Any],
         principal: Principal = Depends(current_principal),
@@ -271,7 +290,11 @@ def create_app(*, pipeline_factory=None, clinical_detector_factory=None) -> Fast
         from .connectors.fhir_auditevent import FhirAuditEventConnector
         from .connectors.base import ConnectorError
 
-        payload = body.get("resources", body) if isinstance(body, dict) and "resources" in body else body
+        payload = (
+            body.get("resources", body)
+            if isinstance(body, dict) and "resources" in body
+            else body
+        )
         connector = FhirAuditEventConnector()
         try:
             parsed = connector.parse(
@@ -280,11 +303,14 @@ def create_app(*, pipeline_factory=None, clinical_detector_factory=None) -> Fast
         except ConnectorError as exc:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc))
         svc = IngestionService(
-            session, get_pipeline(),
+            session,
+            get_pipeline(),
             correlation_engine=CorrelationEngine(),
             clinical_detector=get_clinical_detector(),
         )
-        result = svc.ingest_normalized_events(parsed.events, organization_id=principal.organization_id)
+        result = svc.ingest_normalized_events(
+            parsed.events, organization_id=principal.organization_id
+        )
         out = result.as_dict()
         out["connector"] = parsed.as_summary()  # per-item parse errors surfaced
         return out
@@ -322,13 +348,19 @@ def create_app(*, pipeline_factory=None, clinical_detector_factory=None) -> Fast
     ):
         repo = Repository(session)
         rows, total = repo.list_incidents(
-            principal.organization_id, status=status_filter, severity=severity,
-            limit=limit, offset=offset,
+            principal.organization_id,
+            status=status_filter,
+            severity=severity,
+            limit=limit,
+            offset=offset,
         )
         return {
             "total": total,
             "items": [
-                {**_incident_dict(r), "related_finding_count": len(repo.incident_findings(r.incident_id))}
+                {
+                    **_incident_dict(r),
+                    "related_finding_count": len(repo.incident_findings(r.incident_id)),
+                }
                 for r in rows
             ],
         }
@@ -341,13 +373,21 @@ def create_app(*, pipeline_factory=None, clinical_detector_factory=None) -> Fast
         return row
 
     @app.get("/api/v1/incidents/{incident_id}")
-    def get_incident(incident_id: str, principal: Principal = Depends(current_principal), session=Depends(get_session)):
+    def get_incident(
+        incident_id: str,
+        principal: Principal = Depends(current_principal),
+        session=Depends(get_session),
+    ):
         repo = Repository(session)
         row = _load_incident_or_404(repo, incident_id, principal)
         return _incident_dict(row)
 
     @app.get("/api/v1/incidents/{incident_id}/evidence")
-    def incident_evidence(incident_id: str, principal: Principal = Depends(current_principal), session=Depends(get_session)):
+    def incident_evidence(
+        incident_id: str,
+        principal: Principal = Depends(current_principal),
+        session=Depends(get_session),
+    ):
         repo = Repository(session)
         _load_incident_or_404(repo, incident_id, principal)
         findings = repo.incident_findings(incident_id)
@@ -355,8 +395,10 @@ def create_app(*, pipeline_factory=None, clinical_detector_factory=None) -> Fast
         return {
             "findings": [
                 {
-                    "finding_id": f.finding_id, "rule_id": f.rule_id,
-                    "severity": f.severity, "confidence": f.confidence,
+                    "finding_id": f.finding_id,
+                    "rule_id": f.rule_id,
+                    "severity": f.severity,
+                    "confidence": f.confidence,
                     "description": f.description,
                     "attack_techniques": f.mapped_attack_techniques,
                     "evidence": f.evidence_references,
@@ -364,61 +406,111 @@ def create_app(*, pipeline_factory=None, clinical_detector_factory=None) -> Fast
                 for f in findings
             ],
             "events": [
-                {"event_id": e.event_id, "source_type": e.source_type,
-                 "action": e.action, "outcome": e.outcome,
-                 "timestamp": e.event_timestamp.isoformat()}
+                {
+                    "event_id": e.event_id,
+                    "source_type": e.source_type,
+                    "action": e.action,
+                    "outcome": e.outcome,
+                    "timestamp": e.event_timestamp.isoformat(),
+                }
                 for e in events
             ],
         }
 
     @app.get("/api/v1/incidents/{incident_id}/timeline")
-    def incident_timeline(incident_id: str, principal: Principal = Depends(current_principal), session=Depends(get_session)):
+    def incident_timeline(
+        incident_id: str,
+        principal: Principal = Depends(current_principal),
+        session=Depends(get_session),
+    ):
         _load_incident_or_404(Repository(session), incident_id, principal)
-        return {"timeline": InvestigationService(session).timeline(incident_id, principal.organization_id)}
+        return {
+            "timeline": InvestigationService(session).timeline(
+                incident_id, principal.organization_id
+            )
+        }
 
     @app.get("/api/v1/incidents/{incident_id}/history")
-    def incident_history(incident_id: str, principal: Principal = Depends(current_principal), session=Depends(get_session)):
+    def incident_history(
+        incident_id: str,
+        principal: Principal = Depends(current_principal),
+        session=Depends(get_session),
+    ):
         repo = Repository(session)
         _load_incident_or_404(repo, incident_id, principal)
         return {
             "actions": [
-                {"action_id": a.action_id, "analyst_id": a.analyst_id,
-                 "action_type": a.action_type, "previous_value": a.previous_value,
-                 "updated_value": a.updated_value, "note": a.note,
-                 "timestamp": a.timestamp.isoformat()}
+                {
+                    "action_id": a.action_id,
+                    "analyst_id": a.analyst_id,
+                    "action_type": a.action_type,
+                    "previous_value": a.previous_value,
+                    "updated_value": a.updated_value,
+                    "note": a.note,
+                    "timestamp": a.timestamp.isoformat(),
+                }
                 for a in repo.incident_actions(incident_id)
             ]
         }
 
     def _require_write(principal: Principal):
         if not principal.can_write_incidents():
-            raise HTTPException(status.HTTP_403_FORBIDDEN, "role may not modify incidents")
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN, "role may not modify incidents"
+            )
 
     @app.post("/api/v1/incidents/{incident_id}/assign")
-    def assign(incident_id: str, body: AssignRequest, principal: Principal = Depends(current_principal), session=Depends(get_session)):
+    def assign(
+        incident_id: str,
+        body: AssignRequest,
+        principal: Principal = Depends(current_principal),
+        session=Depends(get_session),
+    ):
         _require_write(principal)
         svc = InvestigationService(session)
         _load_incident_or_404(svc.repo, incident_id, principal)
-        svc.assign(incident_id, principal.organization_id, analyst_id=body.analyst_id, actor=principal.username)
+        svc.assign(
+            incident_id,
+            principal.organization_id,
+            analyst_id=body.analyst_id,
+            actor=principal.username,
+        )
         return {"ok": True}
 
     @app.post("/api/v1/incidents/{incident_id}/notes")
-    def add_note(incident_id: str, body: NoteRequest, principal: Principal = Depends(current_principal), session=Depends(get_session)):
+    def add_note(
+        incident_id: str,
+        body: NoteRequest,
+        principal: Principal = Depends(current_principal),
+        session=Depends(get_session),
+    ):
         _require_write(principal)
         svc = InvestigationService(session)
         _load_incident_or_404(svc.repo, incident_id, principal)
-        svc.add_note(incident_id, principal.organization_id, note=body.note, actor=principal.username)
+        svc.add_note(
+            incident_id,
+            principal.organization_id,
+            note=body.note,
+            actor=principal.username,
+        )
         return {"ok": True}
 
     @app.patch("/api/v1/incidents/{incident_id}")
-    def change_status(incident_id: str, body: StatusChangeRequest, principal: Principal = Depends(current_principal), session=Depends(get_session)):
+    def change_status(
+        incident_id: str,
+        body: StatusChangeRequest,
+        principal: Principal = Depends(current_principal),
+        session=Depends(get_session),
+    ):
         _require_write(principal)
         svc = InvestigationService(session)
         _load_incident_or_404(svc.repo, incident_id, principal)
         try:
             svc.change_status(
-                incident_id, principal.organization_id,
-                new_status=body.status, actor=principal.username,
+                incident_id,
+                principal.organization_id,
+                new_status=body.status,
+                actor=principal.username,
                 expected_version=body.expected_version,
             )
         except InvalidTransition as exc:
@@ -430,44 +522,84 @@ def create_app(*, pipeline_factory=None, clinical_detector_factory=None) -> Fast
         return {"ok": True}
 
     @app.post("/api/v1/incidents/{incident_id}/disposition")
-    def disposition(incident_id: str, body: DispositionRequest, principal: Principal = Depends(current_principal), session=Depends(get_session)):
+    def disposition(
+        incident_id: str,
+        body: DispositionRequest,
+        principal: Principal = Depends(current_principal),
+        session=Depends(get_session),
+    ):
         _require_write(principal)
         svc = InvestigationService(session)
         _load_incident_or_404(svc.repo, incident_id, principal)
-        svc.record_disposition(incident_id, principal.organization_id, disposition=body.disposition, summary=body.summary, actor=principal.username)
+        svc.record_disposition(
+            incident_id,
+            principal.organization_id,
+            disposition=body.disposition,
+            summary=body.summary,
+            actor=principal.username,
+        )
         return {"ok": True}
 
     @app.post("/api/v1/incidents/{incident_id}/close")
-    def close(incident_id: str, body: CloseRequest, principal: Principal = Depends(current_principal), session=Depends(get_session)):
+    def close(
+        incident_id: str,
+        body: CloseRequest,
+        principal: Principal = Depends(current_principal),
+        session=Depends(get_session),
+    ):
         _require_write(principal)
         svc = InvestigationService(session)
         _load_incident_or_404(svc.repo, incident_id, principal)
         try:
-            svc.close(incident_id, principal.organization_id, reason=body.reason, actor=principal.username)
+            svc.close(
+                incident_id,
+                principal.organization_id,
+                reason=body.reason,
+                actor=principal.username,
+            )
         except InvalidTransition as exc:
             raise HTTPException(status.HTTP_409_CONFLICT, str(exc))
         return {"ok": True}
 
     @app.get("/api/v1/incidents/{incident_id}/export")
-    def export_incident(incident_id: str, principal: Principal = Depends(current_principal), session=Depends(get_session)):
+    def export_incident(
+        incident_id: str,
+        principal: Principal = Depends(current_principal),
+        session=Depends(get_session),
+    ):
         repo = Repository(session)
         row = _load_incident_or_404(repo, incident_id, principal)
         return {
             "incident": _incident_dict(row),
             "findings": [
-                {"finding_id": f.finding_id, "rule_id": f.rule_id, "severity": f.severity,
-                 "attack_techniques": f.mapped_attack_techniques, "evidence": f.evidence_references}
+                {
+                    "finding_id": f.finding_id,
+                    "rule_id": f.rule_id,
+                    "severity": f.severity,
+                    "attack_techniques": f.mapped_attack_techniques,
+                    "evidence": f.evidence_references,
+                }
                 for f in repo.incident_findings(incident_id)
             ],
             "events": [
-                {"event_id": e.event_id, "source_type": e.source_type, "action": e.action,
-                 "outcome": e.outcome, "timestamp": e.event_timestamp.isoformat()}
+                {
+                    "event_id": e.event_id,
+                    "source_type": e.source_type,
+                    "action": e.action,
+                    "outcome": e.outcome,
+                    "timestamp": e.event_timestamp.isoformat(),
+                }
                 for e in repo.incident_events(incident_id)
             ],
             "history": [
-                {"analyst_id": a.analyst_id, "action_type": a.action_type,
-                 "previous_value": a.previous_value, "updated_value": a.updated_value,
-                 "note": a.note, "timestamp": a.timestamp.isoformat()}
+                {
+                    "analyst_id": a.analyst_id,
+                    "action_type": a.action_type,
+                    "previous_value": a.previous_value,
+                    "updated_value": a.updated_value,
+                    "note": a.note,
+                    "timestamp": a.timestamp.isoformat(),
+                }
                 for a in repo.incident_actions(incident_id)
             ],
         }

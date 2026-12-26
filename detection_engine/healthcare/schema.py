@@ -271,7 +271,9 @@ class ClinicalAccessEvent(BaseModel):
             patient_ref=patient_ref,
             resource_id=resource_id,
             resource_type=resource_type,
-            action=action_map.get(str(audit_event.get("action", "R")), AccessAction.READ),
+            action=action_map.get(
+                str(audit_event.get("action", "R")), AccessAction.READ
+            ),
             outcome=outcome_map.get(
                 str(audit_event.get("outcome", "0")), AccessOutcome.SUCCESS
             ),

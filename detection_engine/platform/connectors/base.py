@@ -59,7 +59,9 @@ class Connector(ABC):
     connector_version: str = "0.0"
 
     @abstractmethod
-    def parse(self, payload: Any, *, organization_id: str, max_items: int) -> ConnectorResult:
+    def parse(
+        self, payload: Any, *, organization_id: str, max_items: int
+    ) -> ConnectorResult:
         """Validate + normalize a payload into a ConnectorResult. Must not raise
         on individual malformed items (record them as rejections); may raise
         ConnectorError only for a fundamentally unusable envelope."""

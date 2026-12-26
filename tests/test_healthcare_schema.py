@@ -40,7 +40,9 @@ class TestSchemaValid:
         from datetime import timedelta
 
         tz = timezone(timedelta(hours=5))
-        e = ClinicalAccessEvent(**_base(timestamp=datetime(2026, 10, 27, 14, 0, tzinfo=tz)))
+        e = ClinicalAccessEvent(
+            **_base(timestamp=datetime(2026, 10, 27, 14, 0, tzinfo=tz))
+        )
         # 14:00 +05:00 == 09:00 UTC
         assert e.timestamp.hour == 9
         assert e.timestamp.tzinfo == timezone.utc
@@ -109,7 +111,10 @@ class TestFHIRNormalization:
             "recorded": "2026-10-27T15:30:00Z",
             "agent": [
                 {
-                    "who": {"reference": "Practitioner/prac-55", "display": "Dr Real Name"},
+                    "who": {
+                        "reference": "Practitioner/prac-55",
+                        "display": "Dr Real Name",
+                    },
                     "network": {"address": "10.0.0.9"},
                 }
             ],

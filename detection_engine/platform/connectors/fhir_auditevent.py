@@ -60,7 +60,9 @@ class FhirAuditEventConnector(Connector):
     source_type = "fhir_audit_event"
     connector_version = "1.0"
 
-    def parse(self, payload: Any, *, organization_id: str, max_items: int) -> ConnectorResult:
+    def parse(
+        self, payload: Any, *, organization_id: str, max_items: int
+    ) -> ConnectorResult:
         result = ConnectorResult(self.source_type, self.connector_version)
         resources = self._extract_resources(payload)
         if len(resources) > max_items:
@@ -120,13 +122,19 @@ class FhirAuditEventConnector(Connector):
             raise ValueError("AuditEvent.agent is required")
         primary = agents[0] if isinstance(agents[0], dict) else {}
         actor_id = _ref_token(primary.get("who", {})) or None
-        network = primary.get("network", {}) if isinstance(primary.get("network"), dict) else {}
+        network = (
+            primary.get("network", {})
+            if isinstance(primary.get("network"), dict)
+            else {}
+        )
 
         # type/subtype (Coding) -> compact subtype strings (metadata only).
         ev_type = res.get("type", {})
         type_code = ev_type.get("code") if isinstance(ev_type, dict) else None
         subtypes = res.get("subtype", []) or []
-        subtype_codes = [s.get("code") for s in subtypes if isinstance(s, dict) and s.get("code")]
+        subtype_codes = [
+            s.get("code") for s in subtypes if isinstance(s, dict) and s.get("code")
+        ]
 
         # First Patient entity -> patient_ref; first non-patient -> resource.
         patient_ref = None
