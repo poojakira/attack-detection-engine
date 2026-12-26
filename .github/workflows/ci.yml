@@ -175,7 +175,7 @@ jobs:
           python -m pip_audit --skip-editable --format json --output security-reports/pip-audit.json
 
       - name: Generate CycloneDX SBOM
-        run: cyclonedx-py environment --output-format JSON --outfile security-reports/sbom.json
+        run: cyclonedx-py environment --output-format JSON --output-file security-reports/sbom.json
 
       - name: Enforce repository security policy
         run: |
