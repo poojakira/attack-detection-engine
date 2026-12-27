@@ -6,6 +6,9 @@ import anyio
 from starlette.responses import JSONResponse
 
 
+from .strict_json import strict_loads
+
+
 class BodyLimitMiddleware:
     def __init__(self, app, *, max_bytes: int, timeout: float = 15):
         self.app = app
@@ -15,7 +18,7 @@ class BodyLimitMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
-        chunks = []
+        chunks = bytearray()
         received = 0
         try:
             with anyio.fail_after(self.timeout):
@@ -29,14 +32,28 @@ class BodyLimitMiddleware:
                         return await JSONResponse(
                             {"detail": "request body too large"}, 413
                         )(scope, receive, send)
-                    chunks.append(chunk)
+                    chunks.extend(chunk)
                     if not message.get("more_body", False):
                         break
         except TimeoutError:
             return await JSONResponse(
                 {"detail": "request body receive timed out"}, 408
             )(scope, receive, send)
-        body = b"".join(chunks)
+        body = bytes(chunks)
+        media = (
+            dict(scope.get("headers", []))
+            .get(b"content-type", b"application/json")
+            .split(b";")[0]
+            .strip()
+            .lower()
+        )
+        if body and (media == b"application/json" or media.endswith(b"+json")):
+            try:
+                strict_loads(body.decode("utf-8"))
+            except (ValueError, RecursionError):
+                return await JSONResponse({"detail": "invalid JSON"}, 422)(
+                    scope, receive, send
+                )
         delivered = False
 
         async def bounded_receive():
