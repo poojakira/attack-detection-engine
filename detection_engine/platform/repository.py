@@ -7,7 +7,7 @@ paginated reads. All writes are organization-scoped.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional, Sequence, Tuple
 
 from sqlalchemy import select, text
@@ -320,7 +320,9 @@ class Repository:
         import json
 
         ts = row_like.timestamp
-        ts_s = ts.isoformat() if hasattr(ts, "isoformat") else str(ts)
+        # PostgreSQL returns timestamptz in the session zone. Model timestamps
+        # are UTC, so canonicalize to that same instant before verifying.
+        ts_s = ts.astimezone(timezone.utc).isoformat()
         return json.dumps(
             {
                 "action_id": row_like.action_id,
