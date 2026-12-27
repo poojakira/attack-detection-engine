@@ -1,68 +1,214 @@
-# Aegis HealthSec — Security Investigation Workbench
+> **READ THIS LICENSE BEFORE COPYING, USING, OR MODIFYING ANY MATERIAL.** This repository's owner-controlled original content is proprietary and **All Rights Reserved**. There is no permission to copy, modify, distribute, or reuse it without prior written authorization, subject to existing third-party rights, any prior valid licenses, GitHub's Terms, and applicable law. See [LICENSE](LICENSE).
 
-A local investigation tool for security analysts reviewing bounded synthetic FHIR R4 AuditEvent files. Import JSON, inspect actual detector/correlation evidence persisted in PostgreSQL, change a case threshold, rerun the same retained dataset and export a checksummed report. The React application calls the authenticated FastAPI backend and canonical clinical detector; outcomes are not mock findings.
+# Attack Detection Engine | Aegis HealthSec
 
-**Software/API 1.1.0 · rules clinical-access-1.1 · release decision PARTIAL.** This is offline batch investigation, not continuous monitoring, proof of malicious access, full FHIR validation, anonymization or HIPAA approval. Use synthetic data only; original JSON is retained. No provider keys, paid services or cloud resources are required.
+**Convert heterogeneous security telemetry into traceable investigation evidence.**
 
-## Try the real engine in your browser
+Attack Detection Engine brings input validation, rule-based detection and normalized findings together in a common pipeline. Aegis HealthSec extends this foundation with authenticated APIs, deterministic correlation, persistent cases and analyst workflows. The healthcare candidate supports bounded synthetic access-event investigations.
 
-[**Open the free Colab notebook**](https://colab.research.google.com/github/poojakira/attack-detection-engine/blob/codex/local-workbench-20261116/notebooks/try_product.ipynb) · [Inspect the notebook source](notebooks/try_product.ipynb) · [Detailed architecture diagrams](docs/ARCHITECTURE.md)
+[Architecture](#system-architecture) · [Quick start](#quick-start) · [Verification](#verification) · [Documentation](#documentation) · [License](LICENSE)
 
-Sign in with a Google account, select the **free CPU runtime**, and run the setup and scenario cells. Change the scenario and run again to inspect freshly computed evidence and hashes. This is an inline, guided synthetic-data demonstration of the actual repository engine, **not a publicly hosted copy of the full web application**. No API key, paid plan, GPU, Drive mount, tunnel or cloud-resource creation is used by the notebook. Free Colab availability/limits are outside this repository's control.
+Maintainer: [Pooja Kiran](https://github.com/poojakira) · [Engineering portfolio](https://poojakira.github.io/Pooja_Kiran_Portfolio_Website/)
 
-The setup resolves the reviewed branch to one exact SHA, checks it out and installs only minimal demo dependencies in a separate temporary environment. It starts no web server. [Testing access and limitations](docs/TRY_IT.md) distinguishes locally executed notebook checks from Colab-hosted runtime verification. Use the full local UI below for its broader supported input and workflow.
+## Design principles
 
-## Architecture
+| Layer | Responsibility |
+| --- | --- |
+| Ingestion | Validate supported telemetry envelopes; reject malformed or unknown sources. |
+| Detection | Evaluate input-specific rules and retain evidence. |
+| Interpretation | Attach ATT&CK mappings only where justified; preserve uncertainty. |
+| Investigation | Correlate and persist findings in organization-scoped cases. |
+| Evidence | Record analyst actions and support review of the underlying data. |
 
-[![Readable architecture overview](docs/architecture/overview.svg)](docs/architecture/overview.svg)
+## System architecture
 
-See the [detailed architecture and execution sequences](docs/ARCHITECTURE.md) for exact code symbols, controls, limits, errors, cleanup, evidence and the separate guided notebook scope.
-
-## Start locally
-
-Prerequisites: Python 3.12, Node 22 or newer, npm, Docker, a browser, free loopback ports 8000/55432 and internet access for initial dependency/image downloads. From the repository root:
-
-```sh
-./scripts/local-workbench.sh
+```text
+Logs / traffic / process behavior / EDR / code
+Synthetic clinical access / offline embedded inputs
+                    |
+                    v
+          Validated telemetry envelope
+                    |
+                    v
+           DetectionPipeline.run()
+                    |
+                    v
+      Findings + justified ATT&CK mappings
+                    |
+                    v
+   Aegis platform: correlate -> persist -> investigate -> audit
 ```
 
-Open http://127.0.0.1:8000 and sign in as `local-analyst` using the password entered at startup. This development account is seeded with the administrator role in the local investigation organization. Existing accounts retain their password; relaunching does not reset it. The script creates a dedicated local PostgreSQL container/volume, installs package dependencies, builds React and applies migrations. The core revision is immutable, but this is not a complete transitive/OS image lock or a clean-machine certification. See [operations and alternate-port startup](RUNBOOK.md).
+The separately reviewed Aegis candidate adds a bounded synthetic FHIR AuditEvent workbench, retained datasets, threshold challenges and same-dataset reruns with checksummed reports. See the [immutable release assessment](https://github.com/poojakira/attack-detection-engine/blob/875299dd6a7ed061df792d1150371c688383fc05/release-evidence/RELEASE_ASSESSMENT.md) for the candidate-specific architecture and commands.
 
-## Complete an investigation
+## Quick start
 
-1. Select **Load synthetic sample → Import and investigate**. The 30-event fixture produces `HC-ACCESS-BULK` at threshold 25.
-2. Expand a finding and timeline event to inspect original source, normalized metadata, related persisted events, uncertainty and correlated incident.
-3. Set **Distinct patient read threshold** to 40 and select **Rerun same dataset**. The retained dataset is reevaluated; the finding delta removes one signal.
-4. Select **Export reproducible report**. The client verifies the report SHA-256 before downloading. Export is disabled while changed input/configuration lacks a current run.
-5. Reload, select the saved investigation and review both runs. Stop with Ctrl-C; the dedicated database volume and private password file are retained. Restart requires signing in again.
+Python 3.10 or later. Use an isolated environment to avoid dependency drift.
 
-The sample is a controlled regression fixture, not a field accuracy benchmark. Reference extraction does not establish de-identification. Do not import real PHI or secrets.
+```bash
+git clone https://github.com/poojakira/attack-detection-engine.git
+cd attack-detection-engine
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev,platform]"
+python -m attack_v19_core.download
+```
 
-![Actual authenticated investigation showing persisted source and normalized evidence](https://raw.githubusercontent.com/poojakira/attack-detection-engine/7ec35a68ab0a111a39e8ed48f2dfbc77581406a3/release-evidence/browser/desktop.png)
+The project pins its ATT&CK-core dependency to an immutable Git commit. Platform integration tests require the documented PostgreSQL environment. See [Platform setup](PLATFORM.md) and [dependency baseline repair](BASELINE_REPAIR_2026-10-27.md) before running the test suite.
 
-## Verification and release scope
+### How It Works
 
-**LOCAL ONLY, historical snapshot.** The archived suite at `aa45efd2f9f7e229a0ae7b7f8d77adac18d96e83` recorded 332 passed, 0 failed, 0 skipped, 82.47% line coverage. The archive was generated on November 19, 2026 UTC and lists the exact commands, tooling, test window, skips and artifact hashes. Use its source SHA when citing the results. [Manifest](https://raw.githubusercontent.com/poojakira/attack-detection-engine/875299dd6a7ed061df792d1150371c688383fc05/release-evidence/manifest.json) · [Assessment](https://github.com/poojakira/attack-detection-engine/blob/875299dd6a7ed061df792d1150371c688383fc05/release-evidence/RELEASE_ASSESSMENT.md)
+You pass a dictionary of telemetry to `DetectionPipeline.run()`. Each key corresponds to a detector:
 
-Main contains the earlier FHIR, authentication, persistence and React platform. The saved investigation, threshold rerun and checksummed export workflow is in the draft candidate. Synthetic batch evaluation cannot establish clinical authorization, production privacy or recovery. [Draft review](https://github.com/poojakira/attack-detection-engine/pull/58)
+```python
+from attack_v19_core import ATTACKLoader, ATTACKIndex
+from detection_engine import DetectionPipeline
 
-## Documentation index
+loader = ATTACKLoader()
+index = ATTACKIndex(loader)
+pipeline = DetectionPipeline(index)
 
-| Task | Guide |
+telemetry = {
+    "logs": [{"event_id": 4688, "message": "powershell.exe -enc ...", "host": "HOST1", "timestamp": "...", "source_type": "windows", "fields": {"Image": "powershell.exe"}}],
+    "traffic": [{"record_type": "dns", "query": "longrandomstring.c2.com", "src_ip": "10.0.0.5", "timestamp": 1000.0}],
+    "behaviors": [{"process_tree": {}, "api_calls": []}],
+    "events": [{"source": "crowdstrike", "event": {}}],
+    "code": [{"source_code": "eval(base64.b64decode(...))", "language": "python"}],
+}
+
+findings = pipeline.run(telemetry)
+for f in findings:
+    print(f"{f.rule_name} [{f.severity}] -> {[m.technique_id for m in f.mappings]}")
+```
+
+You can omit any supported key you do not have data for. Supported keys are exactly `logs`, `traffic`, `behaviors`, `events`, `code`, `automotive_can`, `firmware`, `arm_binary`, and `clinical_access`. Unknown source keys, non-list source values, non-object records, and batches above the configured per-source ceiling fail loudly instead of being silently ignored.
+
+### Output Format
+
+Each finding contains:
+- `rule_id` / `rule_name` — which rule triggered
+- `severity` — CRITICAL, HIGH, MEDIUM, LOW, or INFO
+- `confidence` — float between 0 and 1
+- `source_type` — log, traffic, behavior, event, or code
+- `mappings` — list of ATT&CK technique mappings (technique ID + confidence)
+- `raw_evidence` — the input data that triggered the rule
+
+Use `pipeline.run_and_serialize(telemetry)` to get dict output instead of dataclass objects.
+
+## Engineering reference
+
+### Detectors
+
+There are five original ATT&CK-oriented detectors and three additional offline lab analysis sources:
+
+| Detector | Input | What It Detects |
+|----------|-------|-----------------|
+| `LogDetector` | Windows/Linux event logs | Credential dumping (T1003), RDP logons (T1021), WMI execution (T1047), scheduled tasks (T1053), PowerShell/cmd execution (T1059), log clearing (T1685.005), brute force (T1078/T1110), discovery commands (T1082/T1083), tool download (T1105), account creation (T1136), service creation (T1543), Defender disabled (T1685), phishing indicators (T1566) |
+| `TrafficDetector` | Network records (Zeek/Suricata/NetFlow style) | C2 beaconing (T1071), DNS tunneling (T1048), port anomalies (T1571), proxy/tunnel use (T1090/T1572), DDoS patterns (T1498) |
+| `BehaviorDetector` | Process trees and API call sequences | Process injection (T1055), suspicious parent-child chains (T1059), API abuse (T1106) |
+| `EventDetector` | EDR/SIEM events (CrowdStrike, etc.) | Credential access (T1003), defense impairment (T1562), plus vendor-specific event mappings |
+| `CodeDetector` | Source code files | Obfuscated code (T1027), eval/exec patterns (T1059), masquerading (T1036), indirect execution (T1202), signed binary abuse (T1218), permission changes (T1222), sandbox evasion (T1497), code signing bypass (T1553), reflective loading (T1620) |
+
+#### Additional offline embedded-security inputs (implemented October 2026)
+
+| Input source | Implementation | Evidence and limitations |
+|---|---|---|
+| `automotive_can` | `AutomotiveCANDetector` checks decoded frame ID allowlists and per-ID rate limits | Synthetic timestamped candump fixtures only; no real bus capture, replay attribution, or live blocking |
+| `firmware` | `FirmwareAuditor` flags selected C/C++ string and format hazards | Regex-based CWE *candidates*, not proof of exploitability or full static analysis |
+| `arm_binary` | `ARMBinaryAnalyzer` checks ARM ELF32 structures and risky W+X/stack flags | Reproducible cross-compiled Cortex-M3 example; not instruction disassembly, real ECU extraction, or reverse engineering |
+
+The extra sources keep the pipeline finding contract but **do not invent ATT&CK technique mappings** for unrelated firmware or CAN findings. See [AUTOMOTIVE_SECURITY.md](AUTOMOTIVE_SECURITY.md) for compiler commands, evidence fixtures, scoped assessment and repeatable tests.
+
+#### Healthcare clinical-access detection (added October 2026)
+
+The engine also accepts a `clinical_access` source: a modular healthcare
+detection component that shares the pipeline but is code-decoupled from the
+automotive detectors (it lives under `detection_engine/healthcare/`).
+
+| Component | What it does |
 |---|---|
-| Product scope, real browser workflow, architecture, API, tests and limitations | [Workbench](docs/WORKBENCH.md) |
-| Startup/shutdown, state, diagnostics, CLI and rollback | [Runbook](RUNBOOK.md) |
-| Current platform components and API boundaries | [Platform](PLATFORM.md) |
-| Clinical rules, context and data privacy | [Healthcare](HEALTHCARE_SECURITY.md) |
-| Separate offline CAN/C/C++/ARM analysis | [Automotive](AUTOMOTIVE_SECURITY.md) |
-| Threats and vulnerability reporting | [Threat model](THREAT_MODEL.md), [security](SECURITY.md) |
-| Verification, branch recovery and promotion | [Evidence](docs/EVIDENCE.md), [validation](PRODUCT_VALIDATION.md), [release gates](PRODUCTION.md) |
-| Authorized development and all-document review | [Contributing](CONTRIBUTING.md), [documentation audit](docs/DOCUMENTATION_AUDIT.md) |
+| `ClinicalAccessEvent` schema | Normalized, UTC, correlation-ready clinical-access event. PII-rejecting and `extra`-forbidden by design; carries pseudonymous identifiers and access metadata only — never patient record content. Includes a FHIR R4 `AuditEvent` normalizer. |
+| `PatientAccessDetector` | Seven deterministic, explainable rules: bulk patient access, off-shift unassigned access, unassigned-access review, break-glass review, repeated-denial-then-success, service-account scope violation, and bulk export. Uses authorization context (assignments, scopes, shifts) so legitimate multi-patient and documented emergency access are **not** treated as malicious. |
+| Synthetic generator | Seed-deterministic, clearly labeled **synthetic** benign and attack scenarios. Fictional — not real incidents, not derived from any patient dataset. |
+| MIMIC-IV Demo adapter | Verifies the ODbL demo dataset against published SHA256 sums and records documented `provider → patient` **care relationships** from real admissions. An admission link is modelled as a mitigating context signal, **not** as access authorization. De-identified clinical data is used only for benign context and is kept strictly separate from synthetic security events. |
 
-Main already contains the earlier FHIR, clinical, correlation, auth, persistence and React platform. Older branch-only claims are historical. The case/rerun workflow is in this reviewed candidate; automotive/firmware/ARM browser integration remains unimplemented. Dated reports retain their original source scope, with external/operational assertions unverified where recorded. No default-branch merge, public deployment or software release is included.
+ATT&CK is attached only where justified (bulk export → **T1567**); access-pattern
+anomalies emit no invented mapping. This is a detection component, not a
+compliance tool — **no HIPAA certification or production-readiness is claimed.**
+See **[HEALTHCARE_SECURITY.md](HEALTHCARE_SECURITY.md)** for the rule table,
+privacy properties, a runnable end-to-end example, limitations, and verified test
+evidence, and **[PROVENANCE.md](PROVENANCE.md)** for MIMIC-IV attribution.
 
-## Selected branches and recovery
+### Investigation platform
 
-Only `main` and `codex/local-workbench-20261116` remain as remote branches. This cleanup retired 12 additional branches after preserving their exact tips in `archive/selected-20261118/*` annotated recovery tags and a verified private Git bundle. Unmerged/dependency changes were **not merged or certified** by retiring their branches. Existing release/deployment source references are preserved separately. Main was not rewritten or merged.
+The FastAPI / React / PostgreSQL investigation platform is built around normalization, canonical detection, deterministic correlation, persisted incidents, organization-scoped access and auditable analyst actions. The local candidate adds retained-case comparison and report export.
 
-See [branch policy and restore procedure](docs/BRANCHES.md) and the generated [branch-cleanup evidence](https://github.com/poojakira/attack-detection-engine/blob/875299dd6a7ed061df792d1150371c688383fc05/release-evidence/cleanup.json). Bots or collaborators may create later branches; the published report records the actual verification time rather than promising permanent branch counts.
+- [Platform architecture and deployment](PLATFORM.md)
+- [Healthcare rules and FHIR scope](HEALTHCARE_SECURITY.md)
+- [Embedded and automotive laboratory analysis](AUTOMOTIVE_SECURITY.md)
+
+### Connector boundaries
+
+The reviewed candidate supports a bounded synthetic FHIR R4 AuditEvent import workflow. The native clinical-access schema is also supported by the platform. CloudTrail, Sysmon and auditd platform connectors were documented as planned rather than implemented in the earlier milestone record. Existing regex code checks are not mature language-specific SAST.
+
+### Development
+
+```bash
+make lint       # ruff check
+make format     # ruff format
+make test       # pytest; parametrized cases exceed source function counts
+make build      # build wheel
+make security   # bandit + pip-audit
+make verify     # all of the above in sequence
+```
+
+## Verification
+
+### December 1, 2026 hosted regression
+
+The [hosted regression workflow](https://github.com/poojakira/Pooja_Kiran_Portfolio_Website/actions/runs/46730578320) completed all three Aegis test jobs successfully: reviewed candidate, main snapshot and separate auth-review proposal. The reviewed candidate reproduced **332 passing tests / 82.47% coverage** against its pinned source. This is a separate hosted reproduction of the November candidate. The main snapshot was a separate job at [source `5ce20ca25ac2`](https://github.com/poojakira/attack-detection-engine/tree/5ce20ca25ac288baee43eea127a4cf6b56e583ba).
+
+### November 18 reviewed candidate
+
+**Aegis HealthSec reviewed local candidate (not default branch): 332 passed, 0 skipped, 82.47% local line coverage; release decision PARTIAL.** Source: [`aa45efd2f9f7`](https://github.com/poojakira/attack-detection-engine/tree/aa45efd2f9f7e229a0ae7b7f8d77adac18d96e83) · [assessment](https://github.com/poojakira/attack-detection-engine/blob/875299dd6a7ed061df792d1150371c688383fc05/release-evidence/RELEASE_ASSESSMENT.md) · [manifest](https://github.com/poojakira/attack-detection-engine/blob/875299dd6a7ed061df792d1150371c688383fc05/release-evidence/manifest.json) · [draft review #58](https://github.com/poojakira/attack-detection-engine/pull/58).
+
+The initial November review did not have a verified hosted run; the December 1 reproduction above is a later, separate observation.
+
+### Earlier evidence
+
+The original detector inventory is a dated source inspection, distinct from the platform regression results.
+
+| Metric | Current documented state |
+|---|---:|
+| Original ATT&CK-oriented detectors | 5 (log, traffic, behavior, event, code) — verified: 5 detector modules present |
+| ATT&CK mapping | v19 via `attack-v19-core` dependency |
+| Detection rules | 42, reproduced directly from `detection_engine/pattern_library.py`: 15 log + 7 traffic + 3 behavior + 2 event + 5 code + 10 AI-specific patterns |
+
+> The 42-rule count is source-reproduced without importing the sibling package; runtime ATT&CK-ID resolution still depends on the pinned `attack-v19-core` dependency.
+
+Historical October detector, automotive, firmware and healthcare milestone test counts are preserved in the [original README](https://github.com/poojakira/attack-detection-engine/blob/5ce20ca25ac288baee43eea127a4cf6b56e583ba/README.md).
+
+## Integration boundaries
+
+- Synthetic security inputs only for healthcare investigation; not continuous monitoring or proof of malicious intent.
+- No complete FHIR conformance, clinical effectiveness or HIPAA certification.
+- Offline embedded analysis does not constitute physical ECU testing or exploitability proof.
+- Hard process isolation, production privacy, recovery, load and deployment acceptance remain open.
+- Repository CI is configured for manual dispatch; the December hosted regression ran separately through the portfolio workflow.
+
+## Documentation
+
+[Platform](PLATFORM.md) · [Healthcare](HEALTHCARE_SECURITY.md) · [Automotive](AUTOMOTIVE_SECURITY.md) · [Product validation](PRODUCT_VALIDATION.md) · [Threat model](THREAT_MODEL.md) · [Runbook](RUNBOOK.md)
+
+- [Reviewed-candidate evidence graphic](poster/reviewed-candidate-evidence.svg) — archived visual evidence.
+- [Complete historical README at its original commit](https://github.com/poojakira/attack-detection-engine/blob/5ce20ca25ac288baee43eea127a4cf6b56e583ba/README.md) — all prior milestones, test evidence and maintenance notes.
+- [Security policy](SECURITY.md) · [Contribution guidance](CONTRIBUTING.md)
+
+## Security and credentials
+
+Use authorized synthetic inputs and your own local credentials. Keep real secrets in ignored environment files or a secret manager. Revoke or rotate exposed credentials at the provider before removing them from Git. Do not place patient records or sensitive production data into demonstration workflows.
+
+## License
+
+Proprietary / All Rights Reserved. See [LICENSE](LICENSE).
