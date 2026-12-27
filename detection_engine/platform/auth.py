@@ -202,27 +202,33 @@ def decode_token(token: str) -> Optional[Principal]:
             algorithms=[JWT_ALGORITHM],
             audience=JWT_AUDIENCE,
             issuer=JWT_ISSUER,
-            options={"require": ["exp", "iat"]},
+            options={"require": ["exp", "iat", "iss", "aud", "sub", "org", "role", "tv"]},
         )
-    except PyJWTError:
-        return None
-    # Custom claims are not covered by PyJWT's "require"; enforce explicitly.
-    if "role" not in payload or "sub" not in payload or "org" not in payload:
+    except (PyJWTError, TypeError, ValueError, OverflowError):
         return None
     try:
         role = Role(payload["role"])
-    except (KeyError, ValueError):
+    except (KeyError, TypeError, ValueError):
         return None
     sub = payload.get("sub")
     org = payload.get("org")
-    if not sub or not org:
+    version = payload.get("tv")
+    if (
+        not isinstance(sub, str)
+        or not sub.strip()
+        or not isinstance(org, str)
+        or not org.strip()
+        or type(version) is not int
+        or version < 0
+        or not isinstance(payload.get("username", ""), str)
+    ):
         return None
     return Principal(
         user_id=sub,
         username=payload.get("username", ""),
         role=role,
         organization_id=org,
-        token_version=int(payload.get("tv", 0)),
+        token_version=version,
     )
 
 
@@ -239,19 +245,27 @@ def resolve_principal(token: str, user_row) -> Optional[Principal]:
         return None
     if not getattr(user_row, "is_active", False):
         return None
-    if int(getattr(user_row, "token_version", 0)) != principal.token_version:
+    version = getattr(user_row, "token_version", None)
+    if type(version) is not int or version < 0 or version != principal.token_version:
         return None
-    # Authoritative role/org come from the database, not the token.
+    if getattr(user_row, "id", None) != principal.user_id:
+        return None
+    # Reject stale authority rather than silently changing an existing session.
     try:
-        db_role = Role(user_row.role)
-    except ValueError:
+        db_role = Role(getattr(user_row, "role", None))
+    except (TypeError, ValueError):
+        return None
+    if (
+        db_role != principal.role
+        or getattr(user_row, "organization_id", None) != principal.organization_id
+    ):
         return None
     return Principal(
         user_id=user_row.id,
         username=user_row.username,
         role=db_role,
         organization_id=user_row.organization_id,
-        token_version=int(getattr(user_row, "token_version", 0)),
+        token_version=version,
     )
 
 

@@ -263,7 +263,7 @@ class TestRevocationAndDisable:
         tok2 = self._login(c).json()["access_token"]
         assert c.get("/api/v1/incidents", headers={"Authorization": f"Bearer {tok2}"}).status_code == 200
 
-    def test_role_change_takes_effect_from_db(self, client):
+    def test_role_change_revokes_stale_authority(self, client):
         c, eng = client
         tok = self._login(c).json()["access_token"]
         from detection_engine.platform import db as _db
@@ -272,10 +272,11 @@ class TestRevocationAndDisable:
         u.role = "read_only_auditor"
         s.commit()
         s.close()
-        # Token still says analyst, but DB says auditor -> writes now forbidden
-        # (authoritative role comes from DB via resolve_principal).
-        # First create an incident path is ingest (analyst-only); now 403.
+        # A stale role binding must be rejected even without a version bump.
         r = c.post("/api/v1/events", json={"events": []}, headers={"Authorization": f"Bearer {tok}"})
+        assert r.status_code == 401
+        fresh = self._login(c).json()["access_token"]
+        r = c.post("/api/v1/events", json={"events": []}, headers={"Authorization": f"Bearer {fresh}"})
         assert r.status_code == 403
 
     def test_bad_login_is_generic_and_throttled(self, client):
@@ -312,3 +313,58 @@ class TestRevocationAndDisable:
         assert migrated.startswith("argon2$")
         # And the migrated hash still authenticates the same password.
         assert c.post("/api/v1/auth/token", json={"username": "legacy", "password": "legacy-pw-123"}).status_code == 200
+
+@pytest.mark.parametrize("field,value", [
+    ("tv", None), ("tv", "0"), ("tv", True), ("tv", -1),
+    ("tv", 0.5), ("tv", {}), ("tv", []),
+    ("sub", ""), ("sub", " "), ("sub", 1),
+    ("org", ""), ("org", " "), ("org", []),
+    ("role", []), ("username", {}),
+])
+def test_malformed_signed_identity_claim_rejected(field, value):
+    token = auth.create_access_token(
+        user_id="u1", username="a", role="security_analyst", organization_id="org-a"
+    )
+    payload = jwt.decode(
+        token, auth.JWT_SECRET, algorithms=[auth.JWT_ALGORITHM],
+        audience=auth.JWT_AUDIENCE, issuer=auth.JWT_ISSUER,
+    )
+    payload[field] = value
+    signed = jwt.encode(payload, auth.JWT_SECRET, algorithm=auth.JWT_ALGORITHM)
+    assert auth.decode_token(signed) is None
+
+
+@pytest.mark.parametrize("claim", ["sub", "org", "role", "tv", "iss", "aud", "iat", "exp"])
+def test_required_signed_claim_cannot_be_omitted(claim):
+    token = auth.create_access_token(
+        user_id="u1", username="a", role="security_analyst", organization_id="org-a"
+    )
+    payload = jwt.decode(
+        token, auth.JWT_SECRET, algorithms=[auth.JWT_ALGORITHM],
+        audience=auth.JWT_AUDIENCE, issuer=auth.JWT_ISSUER,
+    )
+    del payload[claim]
+    assert auth.decode_token(
+        jwt.encode(payload, auth.JWT_SECRET, algorithm=auth.JWT_ALGORITHM)
+    ) is None
+
+
+@pytest.mark.parametrize("field,value", [
+    ("id", "other-user"), ("role", "administrator"),
+    ("organization_id", "org-b"), ("token_version", 1),
+    ("token_version", None), ("token_version", "0"),
+    ("token_version", False), ("is_active", False),
+])
+def test_resolve_principal_rejects_stale_or_malformed_authority(field, value):
+    from types import SimpleNamespace
+
+    token = auth.create_access_token(
+        user_id="u1", username="a", role="security_analyst", organization_id="org-a"
+    )
+    row = SimpleNamespace(
+        id="u1", username="a", role="security_analyst",
+        organization_id="org-a", token_version=0, is_active=True,
+    )
+    assert auth.resolve_principal(token, row) is not None
+    setattr(row, field, value)
+    assert auth.resolve_principal(token, row) is None
