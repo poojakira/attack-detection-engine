@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 import uuid
 from collections import Counter
 from datetime import datetime, timezone
@@ -27,9 +28,11 @@ from .provenance import (
     source_provenance,
 )
 from .repository import Repository
+from .strict_json import strict_loads
 
 MAX_INPUT_BYTES = 1024 * 1024
 MAX_ITEMS = 1000
+RUN_SECONDS = 15.0
 
 
 class CaseConfig(BaseModel):
@@ -59,11 +62,31 @@ def sha(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
 
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def _finite_float(value):
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("non-finite JSON number")
+    return number
+
+
+def _reject_constant(_value):
+    raise ValueError("non-finite JSON constant")
+
+
 def parse_text(input_text, org):
     if len(input_text.encode("utf-8")) > MAX_INPUT_BYTES:
         raise ConnectorError("input exceeds 1 MiB UTF-8 limit")
     try:
-        payload = json.loads(input_text)
+        payload = strict_loads(input_text)
     except (ValueError, RecursionError):
         raise ConnectorError("input must be bounded JSON") from None
     connector = FhirAuditEventConnector()
@@ -99,7 +122,14 @@ def latest_run(session, case_id):
 def execute_run(session, case, config, *, context=None):
     """Runs atomically in caller's transaction. No mutable global detector state."""
     started = datetime.now(timezone.utc)
+    deadline = time.monotonic() + RUN_SECONDS
+
+    def checkpoint():
+        if time.monotonic() >= deadline:
+            raise ConnectorError("investigation deadline exceeded")
+
     parsed, resources = parse_text(case.input_text, case.organization_id)
+    checkpoint()
     repo = Repository(session)
     run_id = "run-" + uuid.uuid4().hex
     previous = latest_run(session, case.case_id)
@@ -109,6 +139,7 @@ def execute_run(session, case, config, *, context=None):
     for item in parsed.items:
         if not item.ok or item.event is None:
             continue
+        checkpoint()
         event = item.event
         event.data_origin = DataOrigin(case.origin)
         event.normalized_attributes["data_origin"] = case.origin
@@ -132,7 +163,9 @@ def execute_run(session, case, config, *, context=None):
     findings = []
     adapted = []
     links = {}
+    checkpoint()
     for finding in detector.detect(records):
+        checkpoint()
         record = DetectionFindingRecord.from_engine_finding(
             finding, organization_id=case.organization_id, rule_version=RULE_VERSION
         )
@@ -159,10 +192,12 @@ def execute_run(session, case, config, *, context=None):
                 "uncertainty": "A threshold crossing is not proof of unauthorized or malicious access. ATT&CK mapping is absent when unsupported by the signal.",
             }
         )
+    checkpoint()
     incidents = []
     for correlated in CorrelationEngine().correlate(
         adapted, event_ids_by_finding=links
     ):
+        checkpoint()
         incident = correlated.incident
         incident.correlation_key = sha(
             canonical([case.case_id, run_id, incident.correlation_key])
@@ -179,6 +214,7 @@ def execute_run(session, case, config, *, context=None):
                 "event_ids": correlated.event_ids,
             }
         )
+    checkpoint()
     old = (
         Counter(f["fingerprint"] for f in previous.report["findings"])
         if previous

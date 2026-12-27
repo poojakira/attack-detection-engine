@@ -492,3 +492,41 @@ def test_case_quota_serializes_concurrent_imports(clients, pg_engine, monkeypatc
         assert (
             session.scalar(select(func.count()).select_from(db.WorkbenchCaseRow)) == 100
         )
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"resourceType":"AuditEvent","resourceType":"Bundle"}',
+        '{"resourceType":"AuditEvent","agent":[{"requestor":true,"requestor":false}]}',
+        '{"resourceType":"AuditEvent","extension":[{"valueDecimal":NaN}]}',
+        '{"resourceType":"AuditEvent","extension":[{"valueDecimal":Infinity}]}',
+        '{"resourceType":"AuditEvent","extension":[{"valueDecimal":1e999}]}',
+    ],
+)
+def test_import_json_rejects_ambiguous_or_nonfinite_input(raw):
+    from detection_engine.platform.workbench import parse_text
+
+    with pytest.raises(ConnectorError, match="input must be bounded JSON"):
+        parse_text(raw, "test-organization")
+
+
+def test_import_rejects_ambiguous_envelope_and_expired_run(clients, monkeypatch):
+    from detection_engine.platform import workbench
+
+    client, tokens = clients
+    url = "/api/v1/workbench/cases"
+    headers = {**tokens["a"], "Content-Type": "application/json"}
+    raw = json.dumps(synthetic_sample())
+    before = client.get(url, headers=headers).json()
+    duplicate = '{"input_text":"x","input_text":' + json.dumps(raw) + "}"
+    assert client.post(url, headers=headers, content=duplicate).status_code == 422
+    nested = '{"x":NaN,"x":0}'
+    assert (
+        client.post(url, headers=headers, json={"input_text": nested}).status_code
+        == 422
+    )
+    monkeypatch.setattr(workbench, "RUN_SECONDS", 0)
+    expired = client.post(url, headers=headers, json={"input_text": raw})
+    assert expired.status_code == 422 and "deadline" in expired.text
+    assert client.get(url, headers=headers).json() == before
