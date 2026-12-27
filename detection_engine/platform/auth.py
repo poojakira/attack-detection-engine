@@ -34,6 +34,8 @@ import argon2
 import jwt  # PyJWT (maintained; no python-jose/ecdsa CVE exposure)
 from jwt import PyJWTError
 
+from .strict_json import strict_loads
+
 JWT_ALGORITHM = "HS256"
 JWT_ISSUER = os.environ.get("AEGIS_JWT_ISSUER", "aegis-healthsec")
 JWT_AUDIENCE = os.environ.get("AEGIS_JWT_AUDIENCE", "aegis-healthsec-api")
@@ -208,34 +210,54 @@ def decode_token(token: str) -> Optional[Principal]:
     """Validate signature/alg/exp/iat/iss/aud and required claims. Returns a
     Principal built from CLAIMS ONLY. Callers that touch data MUST additionally
     call resolve_principal to re-validate against the database."""
+    if not isinstance(token, str) or len(token) > 16384:
+        return None
     try:
+        header, claims, _ = token.split(".")
+        # Reject ambiguous JSON before PyJWT normalizes duplicate claims.
+        for part in (header, claims):
+            if not isinstance(
+                strict_loads(jwt.utils.base64url_decode(part).decode("utf-8")), dict
+            ):
+                return None
         payload = jwt.decode(
             token,
             JWT_SECRET,
             algorithms=[JWT_ALGORITHM],
             audience=JWT_AUDIENCE,
             issuer=JWT_ISSUER,
-            options={"require": ["exp", "iat"]},
+            options={
+                "require": ["exp", "iat", "iss", "aud", "sub", "org", "role", "tv"]
+            },
         )
-    except PyJWTError:
+    except (PyJWTError, TypeError, ValueError, OverflowError, RecursionError):
         return None
     # Custom claims are not covered by PyJWT's "require"; enforce explicitly.
     if "role" not in payload or "sub" not in payload or "org" not in payload:
         return None
     try:
         role = Role(payload["role"])
-    except (KeyError, ValueError):
+    except (KeyError, TypeError, ValueError):
         return None
     sub = payload.get("sub")
     org = payload.get("org")
-    if not sub or not org:
+    version = payload.get("tv")
+    if (
+        not isinstance(sub, str)
+        or not sub.strip()
+        or not isinstance(org, str)
+        or not org.strip()
+        or type(version) is not int
+        or version < 0
+        or not isinstance(payload.get("username", ""), str)
+    ):
         return None
     return Principal(
         user_id=sub,
         username=payload.get("username", ""),
         role=role,
         organization_id=org,
-        token_version=int(payload.get("tv", 0)),
+        token_version=version,
     )
 
 
@@ -250,21 +272,29 @@ def resolve_principal(token: str, user_row) -> Optional[Principal]:
     principal = decode_token(token)
     if principal is None or user_row is None:
         return None
-    if not getattr(user_row, "is_active", False):
+    if getattr(user_row, "is_active", False) is not True:
         return None
-    if int(getattr(user_row, "token_version", 0)) != principal.token_version:
+    version = getattr(user_row, "token_version", None)
+    if type(version) is not int or version != principal.token_version:
         return None
-    # Authoritative role/org come from the database, not the token.
+    if getattr(user_row, "id", None) != principal.user_id:
+        return None
+    # Require token identity and authority to match the current DB binding.
     try:
-        db_role = Role(user_row.role)
-    except ValueError:
+        db_role = Role(getattr(user_row, "role", None))
+    except (TypeError, ValueError):
+        return None
+    if (
+        db_role != principal.role
+        or getattr(user_row, "organization_id", None) != principal.organization_id
+    ):
         return None
     return Principal(
         user_id=user_row.id,
         username=user_row.username,
         role=db_role,
         organization_id=user_row.organization_id,
-        token_version=int(getattr(user_row, "token_version", 0)),
+        token_version=version,
     )
 
 
