@@ -344,6 +344,7 @@ def create_app(*, pipeline_factory=None, clinical_detector_factory=None) -> Fast
     import time
     import uuid
     import json
+    from .strict_json import strict_loads
     from collections import deque
 
     workbench_slots = threading.BoundedSemaphore(2)
@@ -437,10 +438,10 @@ def create_app(*, pipeline_factory=None, clinical_detector_factory=None) -> Fast
             # Only exact trusted sample bytes/structure earn a synthetic label.
             origin = "unspecified"
             try:
-                if json.loads(body.input_text) == synthetic_sample():
+                if strict_loads(body.input_text) == synthetic_sample():
                     origin = "synthetic"
             except (ValueError, RecursionError):
-                pass
+                raise HTTPException(422, "input must be bounded JSON") from None
             # Count and reserve the case in one transaction across app processes.
             Repository(session).lock_organization(
                 principal.organization_id, "workbench-import"
