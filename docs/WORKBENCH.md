@@ -2,7 +2,7 @@
 
 ## Product and acceptance scope
 
-An analyst imports bounded FHIR R4 AuditEvent JSON, inspects a persisted access timeline and real deterministic clinical findings, changes a case threshold, reruns the exact dataset, and exports an immutable evidence report. This is an offline batch investigation tool. It does not establish malicious intent, authorization, clinical correctness, anonymization, or continuous monitoring. Only synthetic data is permitted in this evaluation.
+An analyst imports bounded FHIR R4 AuditEvent JSON, inspects a persisted access timeline and real deterministic clinical findings, changes a case threshold, reruns the exact dataset, and exports a checksummed evidence report. This is an offline batch investigation tool. It does not establish malicious intent, authorization, clinical correctness, anonymization, or continuous monitoring. Only synthetic data is permitted in this evaluation.
 
 The local browser workflow reuses the existing React application, authenticated FastAPI, PostgreSQL repository, `PatientAccessDetector`, finding adapter and `CorrelationEngine`. Automotive CAN, firmware and ARM CLI paths remain separate; browser integration of those paths is NOT IMPLEMENTED. Full operational signoff, external historical-claim verification and remote branch-protection/hosted gates remain incomplete. The local documentation pass and prior publication have their explicit scope in [EVIDENCE.md](EVIDENCE.md).
 
@@ -51,16 +51,16 @@ flowchart LR
   Detect --> Correlate[Canonical CorrelationEngine]
   Parse --> DB[(Local PostgreSQL)]
   Correlate --> DB
-  DB -->|Immutable case/run evidence| Browser
+  DB -->|Stored case/run evidence| Browser
 ```
 
 Original input and configuration are separate from normalized observations and findings. The API derives organization from the verified principal and rechecks the authoritative user/token-version row. Case/run queries scope by organization, using 404 to conceal foreign objects. Read-only roles can inspect/export their organization's cases but cannot import/rerun. ORM statements bind data; React renders input as text without raw HTML.
 
 A new per-case detector instance receives only two bounded integers: distinct-patient threshold [2,1000] and denial-streak threshold [2,100]. No file, URL, command, module or executable expression is configurable. The R4 subset does not infer `denied`, so the denial-streak control has no effect unless supported explicit denial context becomes available; the current FHIR sample demonstrates only the bulk-read threshold. There is no global policy mutation. Reruns lock the case row and require the latest run ID. Whole runs commit atomically; detector/parser failure rolls back case/events/findings/incidents rather than returning green output.
 
-Case/run reports are immutable rows. Source records deduplicate by organization and canonical source-content hash, so reusing an upstream FHIR ID with changed content does not substitute an old event. Correlation uses event time, and persisted incident keys include case and run to avoid unrelated rerun merging. Related-event links are actor-based batch context, not proof that every related event caused the finding. Delta fingerprints identify rule/actor/resource signals; counts detect additions/removals, not a proof that every evidence field is unchanged.
+The application creates a new report for each run. A database administrator remains trusted. Source records deduplicate by organization and canonical source-content hash, so reusing an upstream FHIR ID with changed content does not substitute an old event. Correlation uses event time, and persisted incident keys include case and run to avoid unrelated rerun merging. Related-event links are actor-based batch context, not proof that every related event caused the finding. Delta fingerprints identify rule/actor/resource signals; counts detect additions/removals, not a proof that every evidence field is unchanged.
 
-Decision: preserve PostgreSQL and canonical engines; add bounded case/run tables via migration `b2c3d4e5f6a7`. Keep React, replace Vite's vulnerable glob/plugin dependency chain with static esbuild plus TypeScript checking. There is no browser dev server or runtime compilation in the launch path. Clinical imports are lazy with respect to optional STIX tooling; the full ATT&CK engine remains available for separately verified CLI/platform paths. `attack-v19-core` remains pinned to `087accffc7d9ba7e2c086b9ef72ef7ac6f23c29b` and verified v19.2 bundles.
+Decision: preserve PostgreSQL and canonical engines; add bounded case/run tables via migration `b2c3d4e5f6a7`. Keep React, replace Vite's vulnerable glob/plugin dependency chain with static esbuild plus TypeScript checking. There is no browser dev server or runtime compilation in the launch path. Clinical imports are lazy with respect to optional STIX tooling; the full ATT&CK engine remains available for separately verified CLI/platform paths. `attack-v19-core` remains pinned to `330875a2fc6692a7371c2497a55711d2a1bb571b` in the manifests. Verify v19.2 bundle integrity separately.
 
 ## API contract
 
@@ -69,9 +69,9 @@ All data routes require a current bearer token from `POST /api/v1/auth/token` wi
 | Method / route | Body / result |
 | --- | --- |
 | GET `/api/v1/workbench/sample` | Trusted synthetic JSON text and descriptive label |
-| POST `/api/v1/workbench/cases` | `{title,input_text,config:{bulk_access_threshold,denial_streak_threshold}}`; 201 immutable first report |
+| POST `/api/v1/workbench/cases` | `{title,input_text,config:{bulk_access_threshold,denial_streak_threshold}}`; 201 first stored report |
 | GET `/api/v1/workbench/cases` | Latest 100 case IDs/titles scoped to organization |
-| GET `/api/v1/workbench/cases/{case_id}` | Persisted immutable run reports |
+| GET `/api/v1/workbench/cases/{case_id}` | Persisted run reports |
 | POST `/api/v1/workbench/cases/{case_id}/runs` | `{config,expected_run_id}`; 201 new report, 409 for stale baseline |
 | GET `/api/v1/workbench/cases/{case_id}/runs/{run_id}/export` | Canonical JSON attachment plus `X-Report-SHA256` |
 
@@ -79,7 +79,7 @@ All data routes require a current bearer token from `POST /api/v1/auth/token` wi
 
 ## Threat model and operations
 
-Assets: source event JSON, organization boundaries, login state, immutable reports and database integrity. Threats: malicious JSON/metadata, forged/cross-org identifiers, parser exhaustion, brute force, stale UI requests, conflicting reruns and misleading detection conclusions. Controls: actual received-byte/time limits before JSON parsing; strict bounded configs; loopback binding; host allowlist; explicit CORS; restrictive CSP and escaped React rendering; role/token-version checks; per-process two-run concurrency and 30 requests/minute/org; at most 100 cases/org and 20 runs/case; atomic transactions; generic errors and checksummed exports.
+Assets: source event JSON, organization boundaries, login state, retained reports and database integrity. Threats: malicious JSON/metadata, forged/cross-org identifiers, parser exhaustion, brute force, stale UI requests, conflicting reruns and misleading detection conclusions. Controls: actual received-byte/time limits before JSON parsing; strict bounded configs; loopback binding; host allowlist; explicit CORS; restrictive CSP and escaped React rendering; role/token-version checks; per-process two-run concurrency and 30 requests/minute/org; at most 100 cases/org and 20 runs/case; atomic transactions; generic errors and checksummed exports.
 
 Residual risks: source input can contain PHI/secrets and is retained; no full FHIR validation, parser sandbox or privacy classification; detector CPU has bounded input but no separate hard worker kill deadline; process rate limits reset on restart and do not coordinate across processes; case quota checks and inserts are serialized per organization in PostgreSQL; reports/history and stored data are not externally tamper-proof; database owner can alter reports; no external audit anchor, SSO, backup automation or production operations signoff. Local PostgreSQL credentials are development-only. No public deployment is authorized.
 

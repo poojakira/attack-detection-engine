@@ -1,6 +1,6 @@
 # Aegis architecture and execution boundaries
 
-This guide maps the current local investigation implementation and the separate guided notebook adapter. It is a source review, not a new runtime, hosted-kernel, security or release certification. Software/API is `1.1.0`, rules are `clinical-access-1.1`, and the core reference is `087accffc7d9ba7e2c086b9ef72ef7ac6f23c29b`. Exact candidate execution and limitations belong to the generated [evidence](EVIDENCE.md). The release remains PARTIAL.
+This guide maps the current local investigation implementation and the separate guided notebook adapter. It is a source review, not a new runtime, hosted-kernel, security or release certification. Software/API is `1.1.0`, rules are `clinical-access-1.1`, and the core reference is `330875a2fc6692a7371c2497a55711d2a1bb571b`. Exact candidate execution and limitations belong to the generated [evidence](EVIDENCE.md). The November review was PARTIAL. [Release readiness](../RELEASE_READINESS.md) holds promotion of the current proposal. The core reference is a declared dependency pin. It does not independently attest to the installed package.
 
 ## Components and trust boundaries
 

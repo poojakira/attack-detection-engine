@@ -40,7 +40,7 @@ For retention/deletion, export only permitted data and obtain the owner's explic
 
 ## Offline CLI and pipeline
 
-`pyproject.toml` and `requirements.txt` pin core commit `087accffc7d9ba7e2c086b9ef72ef7ac6f23c29b`; a broad `attack-v19-core>=19.2` install is not the reproducible project setup. `requirements.lock` records the tested dependency snapshot; direct pins, build tooling and mutable image tags do not by themselves establish complete hermetic reproduction. ATT&CK-dependent paths need checksum-verified v19.2 bundles in `ATTACK_DATA_DIR`.
+`pyproject.toml` and `requirements.txt` pin core commit `330875a2fc6692a7371c2497a55711d2a1bb571b`; a broad `attack-v19-core>=19.2` install is not the reproducible project setup. `requirements.lock` records the tested dependency snapshot; direct pins, build tooling and mutable image tags do not by themselves establish complete hermetic reproduction. ATT&CK-dependent paths need checksum-verified v19.2 bundles in `ATTACK_DATA_DIR`.
 
 ```sh
 attack-detect --help
@@ -56,7 +56,7 @@ The empty object is a synthetic benign control, not proof that a host is clean. 
 Build the root Dockerfile with the pinned core revision. Supply the verified data directory to the runtime user through a read-only mount.
 
 ```sh
-ATTACK_CORE_REF=087accffc7d9ba7e2c086b9ef72ef7ac6f23c29b
+ATTACK_CORE_REF=330875a2fc6692a7371c2497a55711d2a1bb571b
 docker build --build-arg "ATTACK_CORE_REF=$ATTACK_CORE_REF" -t aegis-detection-cli .
 python -m attack_v19_core.download --data-dir "$ATTACK_DATA_DIR"
 printf '%s\n' '{}' | docker run --rm -i \

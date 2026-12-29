@@ -338,16 +338,22 @@ BEHAVIOR_PATTERNS = [
 EVENT_PATTERNS = [
     {
         "rule_id": "EDR-T1003-001",
+        "conditions": [
+            {"type": "field_equals", "field": "technique_id", "value": "T1003"}
+        ],
         "rule_name": "EDR Credential Dumping Alert",
-        "description": "EDR detection of LSASS access or credential dumping",
+        "description": "Source reports T1003. Review the original credential-access evidence.",
         "severity": "CRITICAL",
         "confidence": 0.95,
         "technique_ids": ["T1003"],
     },
     {
         "rule_id": "EDR-T1685-001",
+        "conditions": [
+            {"type": "field_equals", "field": "technique_id", "value": "T1685"}
+        ],
         "rule_name": "EDR Tampering Detection",
-        "description": "EDR agent stopped, uninstalled, or configuration modified",
+        "description": "Source reports T1685. Review the original tool-tampering evidence.",
         "severity": "CRITICAL",
         "confidence": 0.95,
         "technique_ids": ["T1685"],

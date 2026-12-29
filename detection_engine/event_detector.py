@@ -127,13 +127,18 @@ class EventDetector(BaseDetector):
         return findings
 
     def _matches_pattern(self, record: Dict, pattern: Dict) -> bool:
-        for cond in pattern.get("conditions", []):
-            if cond["type"] == "field_equals":
+        conditions = pattern.get("conditions")
+        if not conditions:
+            return False
+        for cond in conditions:
+            if cond.get("type") == "field_equals":
                 if record.get(cond["field"]) != cond["value"]:
                     return False
             elif cond["type"] == "field_contains":
                 if cond["value"] not in str(record.get(cond["field"], "")):
                     return False
+            else:
+                return False
         return True
 
     def _make_finding(

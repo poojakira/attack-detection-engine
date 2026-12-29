@@ -4,9 +4,9 @@
 
 **Aegis HealthSec reviewed local candidate (not default branch): 332 passed, 0 skipped, 82.47% local line coverage; release decision PARTIAL.** Source: [`aa45efd2f9f7`](https://github.com/poojakira/attack-detection-engine/tree/aa45efd2f9f7e229a0ae7b7f8d77adac18d96e83) · [assessment](https://github.com/poojakira/attack-detection-engine/blob/875299dd6a7ed061df792d1150371c688383fc05/release-evidence/RELEASE_ASSESSMENT.md) · [manifest](https://github.com/poojakira/attack-detection-engine/blob/875299dd6a7ed061df792d1150371c688383fc05/release-evidence/manifest.json) · [draft review #58](https://github.com/poojakira/attack-detection-engine/pull/58).
 
-This is the professional portfolio/resume snapshot, not a new default-branch or hosted CI result. Hosted CI was unverified at the recorded November review. On December 1, 2026, a separate [hosted regression in the portfolio repository](https://github.com/poojakira/Pooja_Kiran_Portfolio_Website/actions/runs/46730578320) reproduced the November 18 reviewed candidate at commit `aa45efd2f9f7e229a0ae7b7f8d77adac18d96e83`: **332 passed, 0 skipped, 82.47% coverage**. Separate main-snapshot and auth-review jobs also passed. This does not establish production readiness or change the historical October results. The engine repository's own CI remains manual-dispatch configured. The candidate supports bounded synthetic FHIR AuditEvent batch investigations, not continuous monitoring, production privacy approval, complete FHIR conformance or clinical effectiveness. Earlier ATT&CK/automotive and healthcare milestone records retain their own scope.
+This is the professional portfolio/resume snapshot, not a new default-branch or hosted CI result. Hosted CI was unverified at the recorded November review. On December 1, 2026, a separate [hosted regression in the portfolio repository](https://github.com/poojakira/Pooja_Kiran_Portfolio_Website/actions/runs/46730578320) reproduced the November 18 reviewed candidate at commit `aa45efd2f9f7e229a0ae7b7f8d77adac18d96e83`: **332 passed, 0 skipped, 82.47% coverage**. Separate main-snapshot and auth-review jobs also passed. This does not establish production readiness or change the historical October results. The proposed CI configuration also includes pull requests and pushes to main. Verify each revision separately. The candidate supports bounded synthetic FHIR AuditEvent batch investigations, not continuous monitoring, production privacy approval, complete FHIR conformance or clinical effectiveness. Earlier ATT&CK/automotive and healthcare milestone records retain their own scope.
 
-Professional portfolio: [Pooja Kiran — Technical Program Management, Engineering & AI Research](https://poojakira.github.io/Pooja_Kiran_Portfolio_Website/).
+Professional portfolio: [Pooja Kiran | Security Product Management](https://poojakira.github.io/Pooja_Kiran_Portfolio_Website/).
 
 
 ## Product boundary
@@ -26,7 +26,7 @@ Attack Detection Engine is a rule-based detection and ATT&CK-mapping engine for 
 
 - Unknown telemetry source keys must never be silently ignored.
 - Batches must be bounded.
-- Findings must retain source evidence and ATT&CK mappings.
+- Findings must retain source evidence. Include ATT&CK mappings only when justified.
 - Rule count must never be described as a detection-rate or coverage guarantee.
 - A missing collector, parser, or rule match must not be represented as a clean system state.
 - No automated containment claim is permitted; this repository emits findings only.
@@ -38,7 +38,7 @@ Passing these gates proves deterministic behavior for the committed rules and te
 
 ## Dependency provenance
 
-The ATT&CK taxonomy/mapping dependency is pinned to immutable commit `087accffc7d9ba7e2c086b9ef72ef7ac6f23c29b` from `poojakira/attack-v19-core`. That revision's CI, Production Gate, Documentation Integrity, and Security Hygiene workflows are green. This prevents a stale or behaviorally different package build from silently changing mapping semantics during installation.
+This branch pins `poojakira/attack-v19-core` to `330875a2fc6692a7371c2497a55711d2a1bb571b`. [The regression check](tests/test_provenance_pin.py) compares the revision declared in health and workbench reports with all three installation manifests. This checks source consistency. Verify the installed package and dataset separately.
 
 ## Pilot corpus: mixed telemetry replay
 

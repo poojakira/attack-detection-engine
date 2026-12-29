@@ -66,3 +66,22 @@ def test_mixed_sysmon_and_zeek_style_batch_is_detected(pipeline):
     }
     assert any(value.startswith("T1059") for value in mapped)
     assert any(value.startswith("T1071") for value in mapped)
+
+
+@pytest.mark.parametrize(
+    ("event", "expected"),
+    [
+        ({"event_type": "heartbeat"}, []),
+        ({"technique_id": "unclassified"}, []),
+        ({"technique_id": "T1003"}, ["T1003"]),
+        ({"technique_id": "T1685"}, ["T1685"]),
+    ],
+)
+def test_generic_edr_requires_matching_source_evidence(pipeline, event, expected):
+    findings = pipeline.run({"events": [{"source": "generic", **event}]})
+    assert [m.technique_id for f in findings for m in f.mappings] == expected
+
+
+@pytest.mark.parametrize("conditions", [[], [{"type": "unknown"}]])
+def test_empty_or_unknown_conditions_do_not_match(pipeline, conditions):
+    assert not pipeline.event._matches_pattern({}, {"conditions": conditions})

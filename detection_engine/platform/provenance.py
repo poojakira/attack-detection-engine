@@ -8,7 +8,7 @@ from pathlib import Path
 
 APP_VERSION = "1.1.0"
 RULE_VERSION = "clinical-access-1.1"
-CORE_REVISION = "087accffc7d9ba7e2c086b9ef72ef7ac6f23c29b"
+CORE_REVISION = "330875a2fc6692a7371c2497a55711d2a1bb571b"
 
 
 def source_provenance():
