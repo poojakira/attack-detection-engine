@@ -65,7 +65,7 @@ class FhirAuditEventConnector(Connector):
         self, payload: Any, *, organization_id: str, max_items: int
     ) -> ConnectorResult:
         result = ConnectorResult(self.source_type, self.connector_version)
-        resources = self._extract_resources(payload)
+        resources = self._extract_resources(payload, max_items)
         if len(resources) > max_items:
             raise ConnectorError(f"payload exceeds max_items={max_items}")
         for idx, resource in enumerate(resources):
@@ -89,7 +89,7 @@ class FhirAuditEventConnector(Connector):
             else "invalid or unsupported AuditEvent metadata"
         )
 
-    def _extract_resources(self, payload: Any) -> List[Any]:
+    def _extract_resources(self, payload: Any, max_items: int) -> List[Any]:
         """Return a flat list of AuditEvent resources from any supported shape."""
         if isinstance(payload, list):
             return payload
@@ -102,6 +102,9 @@ class FhirAuditEventConnector(Connector):
             entries = payload.get("entry", [])
             if not isinstance(entries, list):
                 raise ConnectorError("Bundle.entry must be an array")
+            # Reject before allocating a second list or reading individual entries.
+            if len(entries) > max_items:
+                raise ConnectorError(f"payload exceeds max_items={max_items}")
             return [
                 entry.get("resource") if isinstance(entry, dict) else None
                 for entry in entries
@@ -118,7 +121,7 @@ class FhirAuditEventConnector(Connector):
         if not isinstance(recorded, str):
             raise ValueError("AuditEvent.recorded (timestamp) is required")
         if not re.fullmatch(
-            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})",
+            r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))",
             recorded,
         ):
             raise ValueError(

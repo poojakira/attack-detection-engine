@@ -141,6 +141,25 @@ class TestFhirConnectorParsing:
         )
         assert len(r.events) == 1 and len(r.errors) == 1  # error isolation
 
+    @pytest.mark.parametrize("offset", ["+01:60", "-14:01", "+15:00"])
+    def test_invalid_offset_does_not_move_event_between_time_buckets(self, offset):
+        batch = [
+            _audit_event("bad", recorded="2026-10-27T10:00:00" + offset),
+            _audit_event("ok", recorded="2026-10-27T10:00:00+14:00"),
+        ]
+        result = self._c().parse(batch, organization_id="org-a", max_items=2)
+        assert [error["index"] for error in result.errors] == [0]
+        assert [event.source_event_id for event in result.events] == ["ok"]
+
+    def test_bundle_limit_precedes_entry_extraction(self):
+        class UnreadableEntries(list):
+            def __iter__(self):
+                raise AssertionError("oversized bundle was traversed")
+
+        bundle = {"resourceType": "Bundle", "entry": UnreadableEntries([None, None])}
+        with pytest.raises(ConnectorError, match="max_items"):
+            self._c().parse(bundle, organization_id="org-a", max_items=1)
+
     def test_max_items_enforced(self):
         with pytest.raises(ConnectorError):
             self._c().parse(

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 490 576" width="490" height="576" role="img" aria-labelledby="title">
+<title id="title">Should we raise the threshold?</title>
+<rect width="490" height="576" fill="#f7f9fa"/>
+<g font-family="Arial, sans-serif" fill="#162d40">
+<text x="21" y="29" font-size="14" font-weight="700" fill="#136557">AEGIS HEALTHSEC    /    SYNTHETIC REVIEW</text>
+<text x="21" y="65" font-size="24" font-weight="700" fill="#162d40">Should we raise the threshold?</text>
+<text x="21" y="92" font-size="16" font-weight="400" fill="#162d40">Hold the event set fixed. Inspect the lost signal.</text>
+<path d="M21 108H469" stroke="#b7c6cf"/>
+<text x="21" y="132" font-size="16" font-weight="700" fill="#136557">01</text>
+<text x="62" y="132" font-size="18" font-weight="700" fill="#162d40">Import authorized synthetic events</text>
+<text x="62" y="154" font-size="17" font-weight="400" fill="#162d40">Check accepted and rejected counts.</text>
+<text x="62" y="175" font-size="17" font-weight="400" fill="#162d40">Resolve timestamp errors before comparison.</text>
+<path d="M21 186H469" stroke="#b7c6cf"/>
+<text x="21" y="210" font-size="16" font-weight="700" fill="#136557">02</text>
+<text x="62" y="210" font-size="18" font-weight="700" fill="#162d40">Trace the bulk finding</text>
+<text x="62" y="232" font-size="17" font-weight="400" fill="#162d40">One actor read 30 distinct patient records.</text>
+<text x="62" y="253" font-size="17" font-weight="400" fill="#162d40">Inspect context before judging intent.</text>
+<path d="M21 264H469" stroke="#b7c6cf"/>
+<text x="21" y="288" font-size="16" font-weight="700" fill="#136557">03</text>
+<text x="62" y="288" font-size="18" font-weight="700" fill="#162d40">Record a disposition</text>
+<text x="62" y="310" font-size="17" font-weight="400" fill="#162d40">Check emergency and assignment context.</text>
+<text x="62" y="331" font-size="17" font-weight="400" fill="#162d40">Explain any uncertainty in the case notes.</text>
+<path d="M21 342H469" stroke="#b7c6cf"/>
+<text x="21" y="366" font-size="16" font-weight="700" fill="#136557">04</text>
+<text x="62" y="366" font-size="18" font-weight="700" fill="#162d40">Rerun with one change</text>
+<text x="62" y="388" font-size="17" font-weight="400" fill="#162d40">Threshold 25 yielded one bulk finding.</text>
+<text x="62" y="409" font-size="17" font-weight="400" fill="#162d40">Threshold 40 yielded none on the same data.</text>
+<path d="M21 420H469" stroke="#b7c6cf"/>
+<text x="21" y="444" font-size="16" font-weight="700" fill="#136557">05</text>
+<text x="62" y="444" font-size="18" font-weight="700" fill="#162d40">Check the exported report</text>
+<text x="62" y="466" font-size="17" font-weight="400" fill="#162d40">Compare run IDs, input hash and checksum.</text>
+<text x="62" y="487" font-size="17" font-weight="400" fill="#162d40">A checksum alone cannot establish origin.</text>
+<text x="21" y="529" font-size="14" font-weight="700" fill="#136557">Source   /   docs/PRODUCT.md   /   27292b6   /   No clinical data</text>
+<text x="21" y="552" font-size="15" font-weight="400" fill="#162d40">Illustrative workflow   /   Review branch   /   29 Dec 2026</text>
+</g>
+</svg>

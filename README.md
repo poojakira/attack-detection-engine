@@ -14,6 +14,8 @@ This is a local evaluation using synthetic access events. Clinical validation, h
 
 Maintainer: [Pooja Kiran](https://github.com/poojakira) · [Security product portfolio](https://poojakira.github.io/Pooja_Kiran_Portfolio_Website/)
 
+![Should we raise the threshold?](docs/journey.svg)
+
 ## Design principles
 
 | Layer | Responsibility |

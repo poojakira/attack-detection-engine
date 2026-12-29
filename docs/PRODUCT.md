@@ -36,6 +36,20 @@ The [authenticated workbench](WORKBENCH.md) checks token claims against the curr
 
 **Proposed measures** include time to investigate and explain a finding, evidence completeness, the share of runs with reproducible decisions, manual review volume and false-positive and missed-detection rates on labeled data. The comparison above measures none of these field outcomes.
 
+## Investigation acceptance criteria
+
+[Analyst workflow](journey.svg) · [Source for the comparison](https://github.com/poojakira/attack-detection-engine/blob/27292b6ea933bac02b9087dec3f9cee4eb727a91/docs/PRODUCT.md)
+
+| Decision | Accept when | Stop and investigate |
+| --- | --- | --- |
+| Compare batches | [Connector tests](../tests/test_connector_fhir.py) preserve valid neighbors and report rejected indexes | An invalid offset could shift timestamps and correlation windows. Reject minutes above 59 and offsets beyond ±14 hours before parsing. The item ceiling bounds traversal, not total process memory. |
+| Record a finding | Analyst reviews actor, rule and emergency context | A break-glass event can be legitimate. A bulk count alone cannot establish malicious intent. |
+| Export a rerun | [Workbench tests](../tests/test_workbench.py) exercise case scope, expected run and export | If input hashes differ, stop the comparison. Keep reports access controlled even when pseudonymous. |
+
+Platform administrators should gate connector expansion on tenant isolation, privacy review, bounded execution and a restore drill. These checks cost integration effort but apply to every future source. A new connector adds another parser and support burden before those safeguards are established.
+
+For each proposed rule change, the detection owner should review blinded synthetic cases with analysts. Compare median time to a reasoned disposition and missed labeled events divided by all labeled positives, recording unresolved cases separately. Baseline **Not measured**. Set a target after a pilot. Reject tuning that hides critical labeled events. Synthetic labels cannot estimate clinical prevalence.
+
 ## Problem
 
 Security analysts receive events from many sources in different shapes. To investigate, they need findings that say which rule fired on which events, related findings grouped into one case, and a record of what the analyst decided and why. In healthcare, they must do this without copying patient record content into security tooling.
