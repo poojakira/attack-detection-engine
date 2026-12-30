@@ -530,3 +530,15 @@ def test_import_rejects_ambiguous_envelope_and_expired_run(clients, monkeypatch)
     expired = client.post(url, headers=headers, json={"input_text": raw})
     assert expired.status_code == 422 and "deadline" in expired.text
     assert client.get(url, headers=headers).json() == before
+
+
+def test_bundle_preserves_source_positions_after_rejection():
+    from detection_engine.platform.workbench import parse_text
+
+    sample = synthetic_sample()
+    sample["entry"].insert(0, None)
+    parsed, resources = parse_text(json.dumps(sample), "org-a")
+    assert len(parsed.events) == 30
+    assert parsed.items[0].error and resources[0] is None
+    assert parsed.items[1].index == 1
+    assert resources[parsed.items[1].index] == sample["entry"][1]["resource"]

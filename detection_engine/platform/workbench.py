@@ -85,7 +85,7 @@ def parse_text(input_text, org):
                 item.event = None
     if not parsed.events:
         raise ConnectorError("no supported clinical events after validation")
-    return parsed, connector._extract_resources(payload)
+    return parsed, connector._extract_resources(payload, MAX_ITEMS)
 
 
 def latest_run(session, case_id):
