@@ -91,8 +91,7 @@ def create_app(*, pipeline_factory=None, clinical_detector_factory=None) -> Fast
     ]
 
     class SecurityMiddleware(BaseHTTPMiddleware):
-        """Adds security headers and enforces a hard request-body-size limit by
-        reading the actual bytes (not trusting the Content-Length header)."""
+        """Adds response headers. BodyLimitMiddleware bounds received bytes."""
 
         async def dispatch(self, request: Request, call_next):
             response: Response = await call_next(request)
@@ -304,7 +303,7 @@ def create_app(*, pipeline_factory=None, clinical_detector_factory=None) -> Fast
         """Ingest HL7 FHIR R4 AuditEvent(s): a single resource, a Bundle, or a
         {"resources": [...]} list. Parsed + normalized by the FHIR connector,
         then run through the existing detection -> correlation -> persistence
-        flow. Organization is taken from the caller's token."""
+        flow. Organization comes from the current database principal."""
         if not principal.can_ingest():
             raise HTTPException(status.HTTP_403_FORBIDDEN, "role may not ingest events")
         from .connectors.fhir_auditevent import FhirAuditEventConnector

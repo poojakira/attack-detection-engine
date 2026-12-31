@@ -47,6 +47,9 @@ jobs:
     name: Unit Tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      AEGIS_TEST_DATABASE_URL: postgresql+psycopg://aegis:aegis@127.0.0.1:55432/aegis
+      AEGIS_DATABASE_URL: postgresql+psycopg://aegis:aegis@127.0.0.1:55432/aegis
     services:
       postgres:
         image: postgres:16
@@ -97,9 +100,11 @@ jobs:
         run: |
           import xml.etree.ElementTree as ET
           cases = [test for test in ET.parse("tests.xml").iter("testcase")
-                   if "test_platform_" in test.attrib.get("classname", "")]
+                   if any(module in test.attrib.get("classname", "") for module in ("test_platform_", "test_workbench"))]
           if not any(t.attrib["name"] == "test_full_investigation_workflow" for t in cases):
               raise SystemExit("Analyst workflow was not collected")
+          if not any(t.attrib["name"] == "test_alembic_restart_and_new_table_rollback" for t in cases):
+              raise SystemExit("Workbench migration test was not collected")
           if any(t.find("skipped") is not None for t in cases):
               raise SystemExit("A platform test was skipped")
 

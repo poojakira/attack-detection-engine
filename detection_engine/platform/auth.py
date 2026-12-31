@@ -1,11 +1,9 @@
 """Authentication and role-based authorization (Milestone D hardened).
 
 Design decisions:
-  * Passwords are hashed with bcrypt, but pre-hashed with SHA-256+base64 first
-    so the full password (any length, any Unicode) contributes entropy without
-    hitting bcrypt's 72-byte input limit and WITHOUT silent truncation. New
-    hashes carry a ``v2$`` prefix; legacy un-prefixed bcrypt hashes still verify
-    (migration-safe), so existing accounts keep working.
+  * New passwords use Argon2id. Legacy v2$ hashes use bcrypt over a
+    SHA-256/base64 prehash. Older raw bcrypt considers the first 72 bytes.
+    Login upgrades legacy hashes only after successful verification.
   * JWTs use an explicit single-algorithm allowlist and carry iss/aud plus a
     ``tv`` (token_version) claim. ``decode_token`` validates signature, alg,
     exp, iat, iss, aud and required claims, failing closed otherwise.
