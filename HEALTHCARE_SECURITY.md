@@ -6,7 +6,7 @@
 
 This is the professional portfolio/resume snapshot, not a new default-branch or hosted CI result. Hosted CI was unverified at the recorded review. The candidate supports bounded synthetic FHIR AuditEvent batch investigations, not continuous monitoring, production privacy approval, complete FHIR conformance or clinical effectiveness. Earlier ATT&CK/automotive and healthcare milestone records retain their own scope.
 
-Professional portfolio: [Pooja Kiran — Technical Program Management, Engineering & AI Research](https://poojakira.github.io/Pooja_Kiran_Portfolio_Website/).
+Professional portfolio: [Pooja Kiran | Security Product Management](https://poojakira.github.io/Pooja_Kiran_Portfolio_Website/).
 
 
 This document describes the healthcare detection module added to the engine. It

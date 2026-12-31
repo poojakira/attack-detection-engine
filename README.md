@@ -2,13 +2,19 @@
 
 # Attack Detection Engine | Aegis HealthSec
 
-**Convert heterogeneous security telemetry into traceable investigation evidence.**
+**Security analysts need findings they can trace, challenge and reproduce.** Attack Detection Engine connects a rule to the events behind a finding. Aegis HealthSec lets an analyst investigate it, record a decision and compare reruns.
 
-Attack Detection Engine brings input validation, rule-based detection and normalized findings together in a common pipeline. Aegis HealthSec extends this foundation with authenticated APIs, deterministic correlation, persistent cases and analyst workflows. The healthcare candidate supports bounded synthetic access-event investigations.
+**One rule, two outcomes.** In the review branch, 30 synthetic reads by one actor generated one bulk-access finding at a threshold of 25 and none at 40. The input stayed the same. A quieter queue can also hide activity worth reviewing.
+
+[Reproduce the comparison](docs/PRODUCT.md#challenge-the-bulk-read-rule) · [Follow the investigation](docs/WORKBENCH.md) · [Release constraints](RELEASE_READINESS.md)
+
+This is a local evaluation using synthetic access events. Clinical validation, hospital use and production readiness remain outside the evidence.
 
 [Architecture](#system-architecture) · [Quick start](#quick-start) · [Verification](#verification) · [Documentation](#documentation) · [License](LICENSE)
 
-Maintainer: [Pooja Kiran](https://github.com/poojakira) · [Engineering portfolio](https://poojakira.github.io/Pooja_Kiran_Portfolio_Website/)
+Maintainer: [Pooja Kiran](https://github.com/poojakira) · [Security product portfolio](https://poojakira.github.io/Pooja_Kiran_Portfolio_Website/)
+
+![Should we raise the threshold?](docs/journey.svg)
 
 ## Design principles
 
@@ -39,7 +45,7 @@ Synthetic clinical access / offline embedded inputs
    Aegis platform: correlate -> persist -> investigate -> audit
 ```
 
-The separately reviewed Aegis candidate adds a bounded synthetic FHIR AuditEvent workbench, retained datasets, threshold challenges and same-dataset reruns with checksummed reports. See the [immutable release assessment](https://github.com/poojakira/attack-detection-engine/blob/875299dd6a7ed061df792d1150371c688383fc05/release-evidence/RELEASE_ASSESSMENT.md) for the candidate-specific architecture and commands.
+The workbench on this review branch supports bounded synthetic FHIR AuditEvent imports, retained datasets, threshold challenges and same-dataset reruns with checksummed reports. See the [immutable release assessment](https://github.com/poojakira/attack-detection-engine/blob/875299dd6a7ed061df792d1150371c688383fc05/release-evidence/RELEASE_ASSESSMENT.md) for the earlier November candidate. Use [the current runbook](RUNBOOK.md) for this checkout.
 
 ## Quick start
 
@@ -107,8 +113,10 @@ There are five original ATT&CK-oriented detectors and three additional offline l
 | `LogDetector` | Windows/Linux event logs | Credential dumping (T1003), RDP logons (T1021), WMI execution (T1047), scheduled tasks (T1053), PowerShell/cmd execution (T1059), log clearing (T1685.005), brute force (T1078/T1110), discovery commands (T1082/T1083), tool download (T1105), account creation (T1136), service creation (T1543), Defender disabled (T1685), phishing indicators (T1566) |
 | `TrafficDetector` | Network records (Zeek/Suricata/NetFlow style) | C2 beaconing (T1071), DNS tunneling (T1048), port anomalies (T1571), proxy/tunnel use (T1090/T1572), DDoS patterns (T1498) |
 | `BehaviorDetector` | Process trees and API call sequences | Process injection (T1055), suspicious parent-child chains (T1059), API abuse (T1106) |
-| `EventDetector` | EDR/SIEM events (CrowdStrike, etc.) | Credential access (T1003), defense impairment (T1562), plus vendor-specific event mappings |
+| `EventDetector` | EDR/SIEM events (CrowdStrike, etc.) | Generic records require an explicit top-level `technique_id` of T1003 or T1685. These relay the source classification. Named vendor adapters use their own event fields. |
 | `CodeDetector` | Source code files | Obfuscated code (T1027), eval/exec patterns (T1059), masquerading (T1036), indirect execution (T1202), signed binary abuse (T1218), permission changes (T1222), sandbox evasion (T1497), code signing bypass (T1553), reflective loading (T1620) |
+
+An unclassified generic heartbeat must emit no finding. [The contract tests](tests/test_product_contract.py) pair this control with a positive case for each supported generic ID. Missing source labels can hide relevant behavior. A mapped label does not independently confirm the upstream alert.
 
 #### Additional offline embedded-security inputs (implemented October 2026)
 
@@ -128,8 +136,8 @@ automotive detectors (it lives under `detection_engine/healthcare/`).
 
 | Component | What it does |
 |---|---|
-| `ClinicalAccessEvent` schema | Normalized, UTC, correlation-ready clinical-access event. PII-rejecting and `extra`-forbidden by design; carries pseudonymous identifiers and access metadata only — never patient record content. Includes a FHIR R4 `AuditEvent` normalizer. |
-| `PatientAccessDetector` | Seven deterministic, explainable rules: bulk patient access, off-shift unassigned access, unassigned-access review, break-glass review, repeated-denial-then-success, service-account scope violation, and bulk export. Uses authorization context (assignments, scopes, shifts) so legitimate multi-patient and documented emergency access are **not** treated as malicious. |
+| `ClinicalAccessEvent` schema | Normalized, UTC, correlation-ready clinical-access event. Rejects extra fields and selected identifier patterns. Normalization cannot establish anonymity. The workbench retains original JSON, so use synthetic inputs only. Includes a FHIR R4 `AuditEvent` normalizer. |
+| `PatientAccessDetector` | Seven deterministic, explainable rules: bulk patient access, off-shift unassigned access, unassigned-access review, break-glass review, repeated-denial-then-success, service-account scope violation, and bulk export. Some rules consider assignments, scopes and shifts. The bulk rule counts distinct successful reads even when access is legitimate. Review context before drawing a conclusion. |
 | Synthetic generator | Seed-deterministic, clearly labeled **synthetic** benign and attack scenarios. Fictional — not real incidents, not derived from any patient dataset. |
 | MIMIC-IV Demo adapter | Verifies the ODbL demo dataset against published SHA256 sums and records documented `provider → patient` **care relationships** from real admissions. An admission link is modelled as a mitigating context signal, **not** as access authorization. De-identified clinical data is used only for benign context and is kept strictly separate from synthetic security events. |
 
@@ -195,7 +203,7 @@ Historical October detector, automotive, firmware and healthcare milestone test 
 - No complete FHIR conformance, clinical effectiveness or HIPAA certification.
 - Offline embedded analysis does not constitute physical ECU testing or exploitability proof.
 - Hard process isolation, production privacy, recovery, load and deployment acceptance remain open.
-- Repository CI is configured for manual dispatch; the December hosted regression ran separately through the portfolio workflow.
+- The proposed CI workflow covers pull requests, pushes to main and manual dispatch. The December 1 regression ran separately through the portfolio workflow.
 
 ## Documentation
 

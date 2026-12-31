@@ -45,7 +45,7 @@ def _postgres_available() -> bool:
 
 requires_postgres = pytest.mark.skipif(
     not _postgres_available(),
-    reason=f"PostgreSQL not reachable at {TEST_DB_URL}",
+    reason="PostgreSQL test database is not reachable",
 )
 
 
@@ -71,3 +71,30 @@ def pg_session(pg_engine):
         yield session
     finally:
         session.close()
+
+
+@pytest.fixture(autouse=True)
+def dispose_platform_pools(monkeypatch):
+    """Close app-created pools even when an assertion aborts a request test."""
+    try:
+        from detection_engine.platform import db
+    except ModuleNotFoundError as exc:
+        if exc.name != "sqlalchemy":
+            raise
+        yield
+        return
+
+    engines = []
+    original = db.make_engine
+
+    def tracked_engine(*args, **kwargs):
+        engine = original(*args, **kwargs)
+        engines.append(engine)
+        return engine
+
+    monkeypatch.setattr(db, "make_engine", tracked_engine)
+    try:
+        yield
+    finally:
+        for engine in engines:
+            engine.dispose()

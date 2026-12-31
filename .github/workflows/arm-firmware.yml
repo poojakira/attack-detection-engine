@@ -87,7 +87,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      ATTACK_CORE_REF: "087accffc7d9ba7e2c086b9ef72ef7ac6f23c29b"
+      ATTACK_CORE_REF: "330875a2fc6692a7371c2497a55711d2a1bb571b"
     steps:
       - name: Checkout repository
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

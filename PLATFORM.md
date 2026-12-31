@@ -1,8 +1,8 @@
-# Aegis HealthSec Investigation Platform (Milestone C)
+# Aegis HealthSec Investigation Platform
 
-End-to-end security investigation workflow built on the existing detection
-engine. This document describes what is implemented and verified. It makes no
-production-readiness or HIPAA-compliance claim.
+Analysts can trace a synthetic finding to its source events and compare reruns.
+Use the [workbench guide](docs/WORKBENCH.md) for the saved-case workflow.
+This evaluation does not establish production readiness or HIPAA compliance.
 
 ## Workflow
 
@@ -33,13 +33,13 @@ POST /api/v1/events (authenticated, org-scoped)
 | Module | Responsibility |
 |---|---|
 | `models.py` | Versioned pydantic models: `SecurityEvent`, `DetectionFindingRecord` (adapter over the engine's `DetectionFinding`), `SecurityIncident`, `InvestigationAction`. |
-| `db.py` | SQLAlchemy 2.x ORM (8 tables), engine/session factory, `AEGIS_DATABASE_URL`. |
-| `migrations/` | Alembic; initial revision creates the full schema. |
+| `db.py` | SQLAlchemy 2.x ORM (10 tables), engine/session factory, `AEGIS_DATABASE_URL`. |
+| `migrations/` | Alembic applies the base schema followed by the workbench revision. |
 | `repository.py` | Transaction-safe, org-scoped CRUD; idempotent event/incident upserts; optimistic concurrency. |
 | `correlation.py` | Deterministic correlation into incidents. |
 | `ingestion.py` | Orchestrates normalize → persist → detect → correlate → persist incident. |
 | `investigation.py` | Incident status state machine + auditable analyst actions + timeline. |
-| `auth.py` | bcrypt password hashing, JWT (jose), roles, org-scoped `Principal`. |
+| `auth.py` | Argon2id for new passwords, legacy bcrypt verification, PyJWT, roles, org-scoped `Principal`. |
 | `api.py` | FastAPI app; authenticated, org-scoped endpoints. |
 | `bootstrap.py` / `server.py` | App builder (cached ATT&CK index), user seeding, ASGI entrypoint. |
 
@@ -47,10 +47,10 @@ POST /api/v1/events (authenticated, org-scoped)
 
 Tables: `users`, `security_events`, `detection_findings`, `incidents`,
 `incident_findings`, `incident_events`, `investigation_actions`,
-`rule_versions`. Primary/foreign keys, indexes, and idempotency UNIQUE
+`rule_versions`, `workbench_cases`, `workbench_runs`. Primary/foreign keys, indexes, and idempotency UNIQUE
 constraints (`uq_event_org_dedup`, `uq_incident_org_corr`). Incidents carry a
 `row_version` for optimistic concurrency. Schema is applied via Alembic
-(`alembic upgrade head`).
+(`alembic -c detection_engine/platform/alembic.ini upgrade head` from the repository root with `AEGIS_DATABASE_URL` set).
 
 ## API routes
 
@@ -72,7 +72,10 @@ constraints (`uq_event_org_dedup`, `uq_incident_org_corr`). Incidents carry a
 | POST | `/api/v1/incidents/{id}/disposition` | analyst/admin |
 | POST | `/api/v1/incidents/{id}/close` | analyst/admin |
 
-OpenAPI docs are served at `/docs` by FastAPI.
+Analysts and administrators can submit synthetic R4 AuditEvent inputs to
+`POST /api/v1/connectors/fhir/auditevent`. See [workbench routes](docs/WORKBENCH.md#api-contract)
+for case imports, reruns and exports. Read the schema at `/openapi.json`.
+The response CSP blocks interactive Swagger scripts at `/docs`.
 
 ## Security controls (implemented + tested)
 
@@ -83,18 +86,19 @@ OpenAPI docs are served at `/docs` by FastAPI.
 - Optimistic concurrency prevents lost incident updates (tested).
 - Incident state changes only via legal transitions (tested); every change is
   an auditable `InvestigationAction`.
-- Evidence carries pseudonymous identifiers and metadata only — no clinical
-  record content; no tokens/passwords logged.
+- Workbench cases retain original input fields and exports may expose them.
+  Use synthetic records only. Keep tokens and secrets out of inputs and logs.
 - Ingestion: idempotent dedup, batch/size limits, invalid events rejected and
   counted (not silently dropped).
 
 ## Deployment (Docker Compose)
 
 ```bash
+export AEGIS_DB_PASSWORD=$(openssl rand -hex 24)
 export AEGIS_JWT_SECRET=$(openssl rand -hex 32)
-export AEGIS_ADMIN_USER=admin AEGIS_ADMIN_PASSWORD=choose-a-password
+export AEGIS_ADMIN_USER=admin AEGIS_ADMIN_PASSWORD=$(openssl rand -hex 24)
 docker compose -f deploy/docker-compose.yml up --build
-# API:       http://localhost:8000  (/docs for OpenAPI)
+# API:       http://localhost:8000  (/openapi.json for schema)
 # Dashboard: http://localhost:8080
 ```
 
@@ -129,4 +133,4 @@ serves. The frontend (nginx) serves the SPA and proxies `/api`, `/readiness`,
 
 ## Later hosted verification — December 1, 2026
 
-On December 1, 2026, a separate [hosted regression in the portfolio repository](https://github.com/poojakira/Pooja_Kiran_Portfolio_Website/actions/runs/46730578320) reproduced the November 18 reviewed candidate at commit `aa45efd2f9f7e229a0ae7b7f8d77adac18d96e83`: **332 passed, 0 skipped, 82.47% coverage**. Separate main-snapshot and auth-review jobs also passed. This does not establish production readiness or change the historical October results. The engine repository's own CI remains manual-dispatch configured.
+On December 1, 2026, a separate [hosted regression in the portfolio repository](https://github.com/poojakira/Pooja_Kiran_Portfolio_Website/actions/runs/46730578320) reproduced the November 18 reviewed candidate at commit `aa45efd2f9f7e229a0ae7b7f8d77adac18d96e83`: **332 passed, 0 skipped, 82.47% coverage**. Separate main-snapshot and auth-review jobs also passed. This does not establish production readiness or change the historical October results. The proposed CI configuration also includes pull requests and pushes to main. Verify each revision separately.

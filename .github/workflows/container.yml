@@ -9,7 +9,7 @@ permissions:
   attestations: write
 
 env:
-  ATTACK_CORE_REF: "274dd164690373072e7c84110b8d71c8419f1a12"
+  ATTACK_CORE_REF: "330875a2fc6692a7371c2497a55711d2a1bb571b"
 
 jobs:
   container:
